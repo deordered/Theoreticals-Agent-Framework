@@ -151,7 +151,7 @@ The first switches TAD off (`enable` brings it back), the others remove it. Afte
 
 ## Good to know
 
-- TAD is made for Linux, macOS and WSL2. We haven't tried macOS yet.
+- TAD is made for Linux, macOS and WSL2. On macOS, its tests pass, but we haven't used it there yet.
 - TAD itself sends nothing anywhere.
 - [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
 

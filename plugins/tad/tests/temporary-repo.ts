@@ -25,7 +25,9 @@ export function run(
 ): Result {
   const { environment = ENVIRONMENT, input = "" } = options;
   const result = spawnSync(command, args, { cwd, env: environment, input, encoding: "utf8" });
-  if (result.error) throw result.error;
+  const error: NodeJS.ErrnoException | undefined = result.error;
+  // EPIPE only means that the command ended before it had read all its input. Its status still counts.
+  if (error && error.code !== "EPIPE") throw error;
   return { status: result.status, output: result.stdout, errorOutput: result.stderr };
 }
 

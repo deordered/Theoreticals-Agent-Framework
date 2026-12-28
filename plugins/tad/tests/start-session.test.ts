@@ -476,7 +476,9 @@ test("when the plugin is gone, no command is stopped before it runs", (context) 
   const plugin = copyPlugin(context);
   const session = createSession(context, { plugin });
   rmSync(join(plugin, "hooks/require-resume.sh"));
-  assert.deepEqual(session.beforeCommand(createShop(context), COMMIT), [NOTHING]);
+  // Far more than the system holds for a reader, so the hook always exits before all of it is written.
+  const longCommand = `${COMMIT} # ${"x".repeat(1_000_000)}`;
+  assert.deepEqual(session.beforeCommand(createShop(context), longCommand), [NOTHING]);
 });
 
 test("a session hook that fails leaves commits refused", (context) => {
