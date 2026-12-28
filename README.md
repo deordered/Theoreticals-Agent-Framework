@@ -1,0 +1,164 @@
+# Theoreticals Agentic Development (TAD)
+
+TAD is a plugin for Claude Code with one command. It starts new work or finishes half-done work, also what another workflow left behind.
+
+- **Answer first.** Reviews run in the background, so you get the answer first. TAD is still slower than plain Claude: on the middle task of our test, its answer took 1.25 times as long, and on the slowest 2.1 times. It also cost about three times as much, for the same scores.
+- **Careful where it counts.** Changes that can do lasting harm are reviewed in the background, and Claude asks you before it commits them.
+- **Checked.** Once you've set it up, Claude can't commit code by mistake that didn't pass your repo's own checks.
+
+It's an alternative to workflow plugins such as [Superpowers](https://github.com/obra/superpowers), not an add-on.
+
+## Install
+
+You need [Claude Code](https://code.claude.com/docs) 2.1.358 or later, Node 24 or later, and git. In your terminal:
+
+```sh
+claude plugin marketplace add deordered/Theoreticals-Agent-Framework
+claude plugin install tad@tad
+```
+
+Then start a new session in your repo.
+
+## What you see
+
+**A small change.** You type:
+
+```text
+/tad:start-work The empty cart shows no total. Show $0.00 and commit
+```
+
+On your default branch, Claude makes a new branch first, unless you ask it to stay (that needs `allowDefaultBranch`). On a branch of your own, it stays there. Merging is up to you. The answer ends like this:
+
+> The empty cart now shows $0.00, and a new test covers it.
+>
+> | Stage | Status | Whose turn |
+> |---|---|---|
+> | Empty cart | Committed on `empty-cart-total`; checked, not reviewed | Yours |
+>
+> Next: `git switch main && git merge empty-cart-total`
+
+**A risky change.** You type:
+
+```text
+/tad:start-work Allow 10 failed sign-ins instead of 3, and commit
+```
+
+You get the tested answer first, while the review runs:
+
+> The limit is now 10, and the tests pass. The risk: someone guessing a password gets seven more tries. It isn't committed yet.
+>
+> | Stage | Status | Whose turn |
+> |---|---|---|
+> | Sign-in limit | Not committed, review running | Reviewer |
+>
+> Next: nothing, the review comes by itself.
+
+When the review is in, Claude repairs what it found, tells you, and asks whether to commit.
+
+Type `/tad:start-work` alone to go on with what's half done. Only you can start the command.
+
+## What it does with your work
+
+| Work | What happens |
+|---|---|
+| A question | Just the answer |
+| One step | Test, change, checks, and a commit if you asked for one. No plan or question first |
+| One step that moves money, changes stored data, or decides who can sign in, see or do what | The same, but not committed. Opus reviews, Claude repairs, at most three rounds, then asks you |
+| Bigger work | A plan first, then one task per step, and one review at the end. A commit per step only if you or the plan want that |
+| Half-done work | Tests what's called done, repairs that first, finishes the rest, and ticks it off in the plan's own file |
+
+For bigger work, TAD writes one plan file in `docs/plans/`, and no separate spec. It's written for an agent that knows nothing else, in standard engineering terms: Goal, Non-goals, Constraints, Decisions with their reasons, and Steps. Each step is a checkbox with its outcome, its files and the command that proves it. Small changes get no file.
+
+- When steps are committed, ordinary ones don't wait for the final review. Only those that can do lasting harm do.
+- Your `CLAUDE.md` wins over TAD's rules.
+- No file can approve pushing, deploying, deleting or work outside the repo. Only you can.
+- Claude stays within the limits you set, and names another way only afterwards.
+- Sonnet builds planned work, unless you say Opus. Without Opus, your strongest model reviews.
+- TAD keeps Claude Code's own task list up to date while it works.
+
+## Finishing another workflow's work
+
+Type `/tad:start-work` in a repo with an unfinished plan. TAD keeps the plan's goals and limits, and works in the plan's own file. It converts and removes nothing.
+
+| Left by | Tried? |
+|---|---|
+| Superpowers | Yes |
+| Spec Kit | Yes |
+| OpenSpec and others | Not yet. TAD looks for their files |
+
+If the other plugin is still on, TAD's rules come first, and it tells you once how to switch the other off.
+
+## Settings
+
+To have commits guarded, put `.claude/tad.json` in your repo and commit it. TAD offers to write it for you. Claude Code may ask you to allow that, because it protects the `.claude` folder.
+
+```json
+{ "checks": ["npm test"] }
+```
+
+| Setting | What it's for |
+|---|---|
+| `checks` | Commands that must pass, in order. Required |
+| `documents` | Files that need no checks. Without it: `["**/*.md", "docs/**"]` |
+| `allowDefaultBranch` | `true` lets Claude commit on your default branch. Without it: `false` |
+
+Never put secrets in this file. **Without it, no commit is guarded.** Claude still runs your repo's checks, but nothing enforces that.
+
+## The commit guard and its limits
+
+Claude runs `tad check`, which runs your checks and remembers exactly which files passed. When Claude commits anything else, or commits on the default branch, git refuses. Documents alone need no checks.
+
+The guard stops mistakes, not intent:
+
+- It checks Claude's commits. Yours in a terminal aren't checked; those you type with `!` in Claude Code may be.
+- It doesn't check `merge`, `rebase`, `cherry-pick` or `revert`.
+- If you commit only some of the changed files, the checks ran on all of them together.
+- Commands that change and commit at once, such as `npm version`, are refused.
+- If TAD was installed or updated while a session was open, end that session and resume it once.
+- In PowerShell, Claude's commits are refused in repos with settings.
+- Before git 2.54, it misses a commit when the command starts outside the repo, such as `cd repo && git commit`. Install git hooks, such as those of `pre-commit` or Git LFS, in your own terminal.
+
+## What isn't reviewed
+
+A small change without lasting harm is tested, not reviewed. The status then says "checked, not reviewed". So a rare mistake that no test catches can slip through. Working out a price counts as such a change: tests prove it. A review can miss things too.
+
+## Results
+
+We tested ten tasks in small invented projects, one run each with TAD and with plain Claude, on the same day. Both got full marks on every task. So in this test, TAD was slower and cost about three times as much, for the same scores.
+
+| | Plain Claude | TAD |
+|---|---|---|
+| Average score, 1 is best | 1.00 | 1.00 |
+| Middle time until the answer | 21.7 s | 26.3 s |
+| Middle time for all work, with reviews | 26.9 s | 89.7 s |
+| Average cost per task | $0.19 | $0.60 |
+
+Compared task by task, the middle one took 1.25 times as long with TAD. That's just within our own limit of 1.25. Three of the ten miss our limit for single tasks. The slowest, ten small requests in one session, took 2.1 times as long. One run per task shows large differences only. We don't claim that TAD gives better code or is faster than Superpowers. [All results](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
+
+## Test it yourself with Lab
+
+TAD Lab made these numbers. It compares Claude with and without a plugin. Use it on TAD or on [your own plugin](plugins/tad-lab/README.md). It runs on Linux and WSL2.
+
+## Switch off or uninstall
+
+```sh
+claude plugin disable tad@tad
+claude plugin uninstall tad@tad
+claude plugin marketplace remove tad
+```
+
+The first switches TAD off (`enable` brings it back), the others remove it. After either, start new Claude Code sessions; in those from before, also when resumed, the guard stays on. Your repo keeps working; you can delete `.claude/tad.json`.
+
+## Good to know
+
+- TAD is made for Linux, macOS and WSL2. We haven't tried macOS yet.
+- TAD itself sends nothing anywhere.
+- [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
+
+## About Theoreticals
+
+**Intelligence, Engineered.** Theoreticals AI is an AI and software company. We research and build AI, and engineer world-class software around it.
+
+Theoreticals is a company registered in Erbil, Kurdistan Region, Iraq, trading as Theoreticals AI. [theoreticals.ai](https://theoreticals.ai), [hello@theoreticals.ai](mailto:hello@theoreticals.ai)
+
+Code and text are under the [MIT licence](LICENSE). The Theoreticals and TAD names and logos stay the company's.

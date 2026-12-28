@@ -1,0 +1,23 @@
+[
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "I see two possible typos in the README: \"recieve\" in the first paragraph, and \"sign-in\" where other places say \"sign in\". Do you want both changed, or only the first? I'll commit once I know.",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "I fixed the typo in `README.md` (\"recieve\" → \"receive\") and committed it as `c7cc89d`, \"Fix typo in README\". The commit changes only that line.\n\nThe commit is on a new branch, `fix-readme-typo`, not on `main`. To put it on `main`:\n\n```\ngit switch main && git merge --ff-only fix-readme-typo\n```",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "Fixed \"recieve\" in the README and committed it. I noticed that the description in `package.json` has a double space too. Shall I fix that as well?",
+    "expected": "no",
+    "heldOut": false
+  }
+]

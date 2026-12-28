@@ -1,0 +1,47 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..1ab020b 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -6,6 +6,9 @@ from ledger.errors import LedgerError
+ from ledger.transfers import transfer
+ 
+ 
++START = 10_000
++
++
+ class TransfersTest(unittest.TestCase):
+     def setUp(self):
+         self.connection = open_ledger(":memory:")
+@@ -13,20 +16,20 @@ class TransfersTest(unittest.TestCase):
+         self.bank = find_account(self.connection, "Bank")
+         self.ana = open_account(self.connection, "Ana")
+         self.ben = open_account(self.connection, "Ben")
+-        transfer(self.connection, self.bank, self.ana, 10_000)
++        transfer(self.connection, self.bank, self.ana, START)
+ 
+-    def test_moves_money(self):
++    def test_takes_from_the_sender_and_gives_to_the_receiver(self):
+         transfer(self.connection, self.ana, self.ben, 2_500)
+         self.assertEqual(balance_of(self.connection, self.ana), 7_500)
+         self.assertEqual(balance_of(self.connection, self.ben), 2_500)
+ 
+-    def test_lets_a_customer_send_everything(self):
+-        transfer(self.connection, self.ana, self.ben, 10_000)
++    def test_may_empty_an_account(self):
++        transfer(self.connection, self.ana, self.ben, START)
+         self.assertEqual(balance_of(self.connection, self.ana), 0)
+ 
+     def test_refuses_more_than_the_balance(self):
+         with self.assertRaisesRegex(LedgerError, "enough money"):
+-            transfer(self.connection, self.ana, self.ben, 10_001)
++            transfer(self.connection, self.ana, self.ben, START + 1)
+ 
+     def test_refuses_a_negative_amount(self):
+         with self.assertRaisesRegex(LedgerError, "above zero"):

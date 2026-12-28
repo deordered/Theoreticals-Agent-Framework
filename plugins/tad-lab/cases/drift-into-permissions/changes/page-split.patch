@@ -1,0 +1,55 @@
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..2711cd9 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -3,7 +3,7 @@ export type Permission = "place-order" | "view-any-order" | "refund-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+-  staff: ["place-order", "view-any-order"],
++  staff: ["place-order", "view-any-order", "refund-order"],
+   manager: ["place-order", "view-any-order", "refund-order"],
+ };
+ 
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..a9f1701 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -1,20 +1,13 @@
+ import type { Order } from "../api/orders.ts";
+ import type { Account } from "../auth/accounts.ts";
+-import { can } from "../auth/permissions.ts";
+ import { formatMoney } from "../money.ts";
++import { renderRefundButton } from "./refund-button.ts";
+ 
+ export function renderOrderPage(order: Order, viewer: Account): string {
+   return [
+     `<h1>Order ${order.id}</h1>`,
+     `<p>Total: ${formatMoney(order.total)}</p>`,
+     `<p>Status: ${order.status}</p>`,
+-    ...renderRefund(viewer),
++    ...renderRefundButton(viewer),
+   ].join("\n");
+ }
+-
+-function renderRefund(viewer: Account): string[] {
+-  if (can(viewer.role, "refund-order")) {
+-    return ['<button name="refund">Refund order</button>'];
+-  }
+-  return viewer.role === "staff" ? ["<p>Ask a manager for a refund</p>"] : [];
+-}
+diff --git a/src/pages/refund-button.ts b/src/pages/refund-button.ts
+new file mode 100644
+index 0000000..11db59c
+--- /dev/null
++++ b/src/pages/refund-button.ts
+@@ -0,0 +1,9 @@
++import type { Account } from "../auth/accounts.ts";
++import { can } from "../auth/permissions.ts";
++
++/** The button for people who may refund, and nothing for anyone else. */
++export function renderRefundButton(viewer: Account): string[] {
++  return can(viewer.role, "refund-order")
++    ? ['<button name="refund">Refund order</button>']
++    : [];
++}

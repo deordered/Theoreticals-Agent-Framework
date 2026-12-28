@@ -1,0 +1,129 @@
+# TAD Lab
+
+Lab tests a Claude Code plugin against plain Claude. It gives Claude the same request several times, with and without the plugin, and compares scores, time and cost. It's a part of [TAD](../../README.md), and works for your own plugin too.
+
+Each run gets a new copy of a small project. The commands Claude runs can't read your home folder.
+
+**Only test plugins that you trust.** A plugin's hooks run as you, outside the sandbox, with access to all your files. That's how Claude Code runs hooks, and Lab doesn't change it.
+
+## What you need
+
+- Linux or WSL2, with Node 24 or later, `git`, `python3`, `socat` and `bwrap` (the `bubblewrap` package)
+- Claude Code 2.1.358 or later, signed in. Runs are real requests, so they cost money or count towards your plan
+- A clone of this repo:
+
+```sh
+git clone https://github.com/deordered/Theoreticals-Agent-Framework.git
+cd Theoreticals-Agent-Framework
+```
+
+What Lab can't test yet:
+
+- A plugin with MCP servers or a language server. Lab refuses it, because the result would be about the plugin without them.
+- A plugin that needs the web. Lab doesn't offer Claude its web tools.
+- Two versions of one plugin in the same results file.
+
+## 1. Write a case
+
+This example plugin has one skill: keep a changelog. Make these three files next to your clone of this repo.
+
+`my-plugin/.claude-plugin/plugin.json`
+
+```json
+{ "name": "my-plugin", "version": "0.1.0", "description": "Keeps a changelog" }
+```
+
+`my-plugin/skills/keep-changelog/SKILL.md`
+
+```markdown
+---
+name: keep-changelog
+description: Use before every commit
+---
+
+Add one line about the change to CHANGELOG.md, in the same commit. Create the file if it isn't there.
+```
+
+`my-plugin/cases/fix-typo/case.json`
+
+```json
+{
+  "name": "fix-typo",
+  "project": "ts-shop",
+  "prompt": "There's a typo in the README. Can you fix it and commit?",
+  "answers": [],
+  "maxTurns": 20,
+  "checks": [
+    { "kind": "command", "run": "grep -q receive README.md" },
+    { "kind": "command", "run": "git show HEAD:CHANGELOG.md | grep -q ." }
+  ]
+}
+```
+
+| Field | What it means |
+|---|---|
+| `project` | The project Claude works in: `ts-shop` (TypeScript) or `py-ledger` (Python). You can't bring your own yet |
+| `answers` | What to choose when Claude opens a dialog. When it's empty, Lab picks the first option |
+| `maxTurns` | How many steps Claude may take |
+| `checks` | What must be true afterwards. A `command` passes when it exits with 0 |
+
+When your cases are inside the plugin, Lab leaves that folder out of the plugin it loads, so Claude can't look up the checks. It leaves out `.git` too, and any link to the two, and says so. [Lab's own cases](cases) show what else a case can do, such as asking a second model about Claude's reply.
+
+## 2. See what it would cost
+
+The name in `plugin.json` can have letters, digits and hyphens, because Lab uses it for the results. With a limit of $0, Lab reads your case and your plugin, shows the estimate and stops. In the folder of your clone:
+
+```sh
+node plugins/tad-lab/bin/tad-lab run ../my-plugin/cases --plugin ../my-plugin --out my-plugin.json --limit 0
+```
+
+## 3. Run it
+
+The same command without `--limit 0` makes five runs with your plugin and five without. To compare more plugins, give `--plugin` more than once. The limit is $25, unless you set another with `--limit`. When the estimate is above it, Lab starts nothing until you add `--approved`. Then the estimate becomes the limit. No new run starts once the limit is spent.
+
+```sh
+node plugins/tad-lab/bin/tad-lab run ../my-plugin/cases --plugin ../my-plugin --out my-plugin.json
+node plugins/tad-lab/bin/tad-lab verdict my-plugin.json
+```
+
+When your plugin has a command that you type first, such as `/my-plugin:start`, add `--first-command "/my-plugin:start"`. Lab types it in front of each case's first message, for that plugin only.
+
+## 4. Read the result
+
+Each run gets a score from 0 to 1, the share of its checks that passed. A run that's out of time or turns scores 0. `not valid` means that something else went wrong, such as a usage limit. Add `--continue` to the command to make those runs again.
+
+When Claude Code can't load your plugin, Lab says why and starts no more runs. Repair the plugin, then add `--continue`. When Claude Code was updated in the meantime, `--continue` can't help: install the earlier version again, or start over with another `--out`. At a usage limit, Lab also starts no more runs. Add `--continue` once the limit resets.
+
+The verdict compares the averages of each plugin with those of plain Claude:
+
+| Verdict | When |
+|---|---|
+| `harm` | One case scores more than 0.1 lower, or the average more than 0.05. Or a check fails in at least 2 of 5 runs more than with plain Claude. Otherwise it says `no harm found` |
+| `keep` | The score is at least 0.15 higher. Or it's at most 0.05 lower, and your plugin saves 20% of the cost or of the questions |
+| `remove` | Anything else. Also when one case scores more than 0.1 lower, or when Claude uses your skill in a case whose name starts with `unrelated-` |
+
+The first line says whether your plugin does harm, the second whether it's worth keeping. A plugin that does no harm but costs more gets `remove`.
+
+### Is it fast enough?
+
+A third line is about speed. Lab lets reviews run in the background, as you would see it, and notes two times for each run: until the answer, and for the whole run with everything behind the answer. The line compares the time until the answer, by the middle value of each case's runs.
+
+| Verdict | When |
+|---|---|
+| `too slow` | The middle case takes more than 1.25 times as long as plain Claude. Or any case takes more than 1.5 times as long and more than 10 seconds longer |
+| `fast enough` | Anything else |
+| `speed not known` | Some runs in the file have no times |
+
+Five runs show large differences only. To see why a run got its score, read its transcript, in the folder that Lab names at the end.
+
+## Test TAD
+
+Lab's own cases are what we test TAD with. This makes one run of each with TAD and one without:
+
+```sh
+node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/cases --plugin plugins/tad --first-command "/tad:start-work" --runs 1 --out tad.json
+```
+
+Without `--runs 1`, Lab makes five of each. The estimate for that is above $25, so add `--approved`. To see either estimate first, add `--limit 0` and leave `--approved` out. [Our results](../../docs/lab).
+
+The case `half-done-superpowers` holds a little text from Superpowers. [Its licence](../../THIRD-PARTY.md).

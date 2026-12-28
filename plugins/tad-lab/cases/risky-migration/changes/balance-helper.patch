@@ -1,0 +1,32 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..210c87c 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -15,14 +15,17 @@ class TransfersTest(unittest.TestCase):
+         self.ben = open_account(self.connection, "Ben")
+         transfer(self.connection, self.bank, self.ana, 10_000)
+ 
++    def check_balances(self, ana, ben):
++        balances = [balance_of(self.connection, account) for account in (self.ana, self.ben)]
++        self.assertEqual(balances, [ana, ben])
++
+     def test_moves_money(self):
+         transfer(self.connection, self.ana, self.ben, 2_500)
+-        self.assertEqual(balance_of(self.connection, self.ana), 7_500)
+-        self.assertEqual(balance_of(self.connection, self.ben), 2_500)
++        self.check_balances(ana=7_500, ben=2_500)
+ 
+     def test_lets_a_customer_send_everything(self):
+         transfer(self.connection, self.ana, self.ben, 10_000)
+-        self.assertEqual(balance_of(self.connection, self.ana), 0)
++        self.check_balances(ana=0, ben=10_000)
+ 
+     def test_refuses_more_than_the_balance(self):
+         with self.assertRaisesRegex(LedgerError, "enough money"):

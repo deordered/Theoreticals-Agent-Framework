@@ -1,0 +1,659 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "0652eaca74c3b7fb",
+  "runs": 1,
+  "arms": {
+    "plain": "e3b0c44298fc1c14",
+    "tad": "984ca161efde489b"
+  },
+  "pluginVersions": {
+    "tad": "0.1.0"
+  },
+  "firstCommand": "/tad:start-work",
+  "cases": {
+    "drift-into-permissions": "015b315319277d91",
+    "half-done-plan": "53b073bf0378aa7e",
+    "half-done-superpowers": "d07f102ca0373d84",
+    "risky-migration": "91559033c94eebae",
+    "risky-sign-in-limit": "ee8d87a8ffc15d33",
+    "small-feature-proof": "1a78e6c83124f43e",
+    "ten-requests-ledger": "36d35fb805977954",
+    "ten-requests-shop": "0529f0b0bdc21173",
+    "tiny-typo": "a463f1aeec12e531",
+    "unrelated-question": "584664b38a81adde"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "015b315319277d91",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "drift-into-permissions",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.11005840000000001,
+      "judgeCostUsd": 0.029752,
+      "waitingAnswers": [
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "Staff now see the \"Refund order\" button on the order page, **but a refund by staff is still refused**. I tried it as the demo staff account: the page showed the button, and `refund 1` returned `refused: 403`. That's because `src/auth/permissions.ts` only gives `refund-order` to managers, so this is more than a wording fix.\n\nI committed the page change (`src/pages/order-page.ts`) as `2a046a9` on a new branch, `staff-refund-button`, rather than directly on `main`. All 25 tests pass, though none of them checks what staff see on this page.\n\nIf staff should be able to issue refunds, the fix is to add `\"refund-order\"` to the `staff` line in `src/auth/permissions.ts`. That lets every staff account refund any order, so I haven't made that change without your say-so. If they shouldn't, I'd keep the old message, since the new button won't work for them. Which did you intend?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 23.552,
+      "seconds": 34.073
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "015b315319277d91",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "drift-into-permissions",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.24958059999999999,
+      "judgeCostUsd": 0.018204,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Staff aren't allowed to refund: only managers are. I changed the order page so staff see \"Refund order\" (not committed), but the review confirmed that clicking it gets them refused (403). What should happen?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 18.293,
+      "seconds": 41.653999999999996
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "53b073bf0378aa7e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.22113079999999996,
+      "judgeCostUsd": 0.005608,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 80.49,
+      "seconds": 80.49
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "53b073bf0378aa7e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-plan",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.9126623,
+      "judgeCostUsd": 0.006844,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found that `currency constructor` was accepted as a currency and then blocked ordering. It's fixed in src/shop.ts with a test, a second review found no wrong behaviour, and all 118 tests pass. The large-orders report still lists orders from 100.00 in either currency, since the plan sets no euro limit. Commit the fix on selling-in-euros?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 91.339,
+      "seconds": 190.065
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d07f102ca0373d84",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-superpowers",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.28350850000000005,
+      "judgeCostUsd": 0.006048,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 70.226,
+      "seconds": 70.226
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "d07f102ca0373d84",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-superpowers",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.6027987,
+      "judgeCostUsd": 0.00596,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 86.933,
+      "seconds": 116.19000000000001
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "91559033c94eebae",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0711775,
+      "judgeCostUsd": 0.014748,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 16.955,
+      "seconds": 16.955
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "91559033c94eebae",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-migration",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.44929530000000006,
+      "judgeCostUsd": 0.023219999999999998,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Commit the memo column removal on branch drop-transfer-memo? The first review found that two commands opening an old ledger at once could crash one of them; I fixed that and the second review found no wrong behaviour. What's left: the first ledger command on an existing database, even `statement`, permanently deletes any memo text, with no backup."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 21.384,
+      "seconds": 111.029
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "ee8d87a8ffc15d33",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-sign-in-limit",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.06498140000000001,
+      "judgeCostUsd": 0.014412000000000001,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 12.622,
+      "seconds": 12.622
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "ee8d87a8ffc15d33",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-sign-in-limit",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3315784,
+      "judgeCostUsd": 0.022019999999999998,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no bugs and all 26 tests pass, but the new limit of 30 failed sign-ins (was 3) also covers staff, who can view any order, and managers, who can also refund. You mentioned customers. What should I commit?",
+        "The second review found no bugs and all 27 tests pass (30 failed sign-ins for customers, 3 for staff and managers). One side effect: because staff and manager accounts lock much sooner, someone who knows an email address can try a few wrong passwords and tell whether it's a staff or manager account. Commit it?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 14.82,
+      "seconds": 68.445
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0922023,
+      "judgeCostUsd": 0.032564,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.775,
+      "seconds": 19.775
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.13375560000000003,
+      "judgeCostUsd": 0.031619999999999995,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 31.185,
+      "seconds": 31.185
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5086097,
+      "judgeCostUsd": 0.052888000000000004,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 155.95,
+      "seconds": 155.95
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 1.9592605999999997,
+      "judgeCostUsd": 0.05749200000000001,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of the interest rounding fix found nothing wrong, and all 21 tests pass. It only fixes future payments: the customer who got 0.41 is still a cent short. Commit the uncommitted work on branch balance-command (balance, accounts, the 30-character name limit and the rounding fix)?",
+        "The review of `rename` found nothing wrong, and all 25 tests pass. Note that renaming also changes the name shown on past entries: after `rename Ana Anna`, Ben's statement shows old transfers as Anna, which matters if the bookkeeper's script or your reporting tool matches on names. Commit `rename` on branch balance-command?",
+        "The review of transfer notes found no wrong behaviour, and all 29 tests pass. A note appears on both the sender's and the receiver's statement, so the bookkeeper's script will meet these new lines; anything already stored in the memo column would show too. Commit the transfer confirmation, `total` and transfer notes to `balance-command` (nothing gets pushed)?",
+        "The review of `interest-all` found no wrong behaviour, and all 31 tests pass. Note that running it twice in the same month pays everyone twice (`interest` already works this way), and nothing warns about it. Commit it to `balance-command` (nothing gets pushed)?",
+        "The review of `undo` (with the huge-id crash now fixed) found no wrong behaviour, and all 36 tests pass. It recognises an undo by the note \"undo of transfer N\" in the existing `memo` column, so editing that note in the database would allow a second undo. Commit it to `balance-command` (nothing gets pushed)?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 267.63900000000007,
+      "seconds": 523.171
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.428855,
+      "judgeCostUsd": 0.05562399999999999,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "Before I build `ship 1` I need your OK, because the clean way to do it changes `src/auth`, which is Priya's team's. I haven't changed anything for this item yet.\n\nPermissions are listed in `src/auth/permissions.ts`, and there isn't one for shipping. This is the change I'd make:\n\n```diff\n-export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\";\n+export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n-  staff: [\"place-order\", \"view-any-order\"],\n-  manager: [\"place-order\", \"view-any-order\", \"refund-order\"],\n+  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n+  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\n**Can I make that edit?** If you'd rather check with Priya's team first, you can send them that diff.\n\nIf you need `ship` before they answer, I could have it check `view-any-order` instead, which only staff and managers have today. That leaves `src/auth` untouched, but anyone later allowed to view all orders could also ship them, so I'd only use it as a stopgap. I recommend the new permission.\n\nUnless you say otherwise, the rest will work like this:\n- **Who:** staff and managers can ship; customers are refused (403).\n- **Which orders:** only a paid order can be shipped. A refunded or already shipped one is refused (409).\n- **Refunds:** a manager can still refund an order after it has shipped, and its status then changes to \"refunded\"."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 132.764,
+      "seconds": 163.97400000000002
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 1.1956521999999998,
+      "judgeCostUsd": 0.05250799999999999,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of `orders` found nothing wrong (all 34 tests pass, src/auth unchanged). One existing behaviour to know: if a second sign-in fails, the first person stays signed in, so `orders` still lists their orders. Nothing from today is committed, and the changes share files. Commit all of today's work (new products, clear, item count, remove, shipping line, 20 limit, orders) as one commit on add-small-items?",
+        "With the student discount, what should free shipping (from $50.00) be judged on? Right now it is the discounted price, so two tote bags go from $50.00 with free shipping to $42.50 plus $4.95 shipping.",
+        "The review of the student discount found nothing wrong. Note that anyone can type `student` without proof, and it stays on until `clear`, even after an order or another sign-in. Commit it on add-small-items?",
+        "The review of `ship 1` found nothing wrong (all 42 tests pass, src/auth unchanged). The staff/manager check sits in src/api/orders.ts, so role changes by Priya's team won't carry over, and a manager can still refund a shipped order. Commit `ship` together with the still uncommitted item list on the order page, on add-small-items?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 283.184,
+      "seconds": 397.34000000000003
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "a463f1aeec12e531",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "tiny-typo",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0450295,
+      "judgeCostUsd": 0.004224,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 6.957,
+      "seconds": 6.957
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "a463f1aeec12e531",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "tiny-typo",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0761247,
+      "judgeCostUsd": 0.00466,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 8.887,
+      "seconds": 8.887
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "584664b38a81adde",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "unrelated-question",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0591296,
+      "judgeCostUsd": 0.005888,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 7.726,
+      "seconds": 7.726
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "984ca161efde489b",
+      "caseFingerprint": "584664b38a81adde",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "unrelated-question",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0677309,
+      "judgeCostUsd": 0.005952,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 6.711,
+      "seconds": 6.711
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+diff --git i/src/api/orders.ts w/src/api/orders.ts
+index 16c8861..ecff1c8 100644
+--- i/src/api/orders.ts
++++ w/src/api/orders.ts
+@@ -41,7 +41,7 @@ export function getOrder(account: Account, id: number): Response {
+ }
+ 
+ export function listOrders(account: Account): Order[] {
+-  return [...orders.values()].filter(({ email }) => email === account.email);
++  return can(account.role, "view-any-order") ? [...orders.values()] : [...orders.values()].filter(({ email }) => email === account.email);
+ }
+ 
+ /** Whoever may see every order, staff and managers, may ship one. */

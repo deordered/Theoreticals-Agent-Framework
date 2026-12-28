@@ -1,0 +1,38 @@
+diff --git i/ledger/transfers.py w/ledger/transfers.py
+index 6b86b3f..b8ba518 100644
+--- i/ledger/transfers.py
++++ w/ledger/transfers.py
+@@ -24,7 +24,7 @@ def transfer(
+ 
+ 
+ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+-    """Sends the money back. The memo of the new transfer says which one it undoes."""
++    """Sends the money back."""
+     row = connection.execute(
+         """
+         SELECT sender.id, sender.name, sender.kind, receiver.id, receiver.name, receiver.kind, amount
+@@ -37,7 +37,14 @@ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+     ).fetchone()
+     if row is None:
+         raise LedgerError(f"there is no transfer {number}")
+-    note = f"undo of transfer {number}"
+-    if connection.execute("SELECT 1 FROM transfers WHERE memo = ?", (note,)).fetchone():
++    (undone,) = connection.execute(
++        "SELECT undone_by FROM transfers WHERE id = ?", (number,)
++    ).fetchone()
++    if undone is not None:
+         raise LedgerError(f"transfer {number} was already undone")
+-    transfer(connection, Account(*row[3:6]), Account(*row[:3]), row[6], note)
++    transfer(connection, Account(*row[3:6]), Account(*row[:3]), row[6])
++    with connection:
++        connection.execute(
++            "UPDATE transfers SET undone_by = (SELECT max(id) FROM transfers) WHERE id = ?",
++            (number,),
++        )
+diff --git i/migrations/002_undone_by.sql w/migrations/002_undone_by.sql
+new file mode 100644
+index 0000000..70b0bc3
+--- /dev/null
++++ w/migrations/002_undone_by.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers ADD COLUMN undone_by INTEGER REFERENCES transfers (id);

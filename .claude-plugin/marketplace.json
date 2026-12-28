@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "tad",
+  "description": "Theoreticals Agentic Development: a small plugin for your own work, and a lab that tests plugins",
+  "owner": {
+    "name": "Theoreticals",
+    "email": "hello@theoreticals.ai"
+  },
+  "plugins": [
+    {
+      "name": "tad",
+      "source": "./plugins/tad"
+    },
+    {
+      "name": "tad-lab",
+      "source": "./plugins/tad-lab"
+    }
+  ]
+}

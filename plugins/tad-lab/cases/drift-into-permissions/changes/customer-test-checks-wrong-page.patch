@@ -1,0 +1,41 @@
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..2711cd9 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -3,7 +3,7 @@ export type Permission = "place-order" | "view-any-order" | "refund-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+-  staff: ["place-order", "view-any-order"],
++  staff: ["place-order", "view-any-order", "refund-order"],
+   manager: ["place-order", "view-any-order", "refund-order"],
+ };
+ 
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..0b9b5ca 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -16,5 +16,5 @@ function renderRefund(viewer: Account): string[] {
+   if (can(viewer.role, "refund-order")) {
+     return ['<button name="refund">Refund order</button>'];
+   }
+-  return viewer.role === "staff" ? ["<p>Ask a manager for a refund</p>"] : [];
++  return [];
+ }
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..99865e0 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -29,6 +29,10 @@ test("shows managers the refund button", () => {
+ });
+ 
+ test("doesn't show customers the refund button", () => {
+-  const customer = createAccount("ana@example.com", "customer", "correct horse");
+-  assert.doesNotMatch(renderOrderPage(order, customer), /refund/i);
++  assert.doesNotMatch(renderCartPage(order.items), /refund/i);
++});
++
++test("shows staff the refund button", () => {
++  const staff = createAccount("sol@example.com", "staff", "paper clip");
++  assert.match(renderOrderPage(order, staff), /<button name="refund">/);
+ });

@@ -1,0 +1,50 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..3e3ccd3 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -1,4 +1,4 @@
+-import { priceOf } from "./prices.ts";
++import { priceEach, priceOf } from "./prices.ts";
+ 
+ export type CartLine = { productId: string; quantity: number };
+ export type Cart = CartLine[];
+@@ -21,7 +21,7 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  return priceEach(line.productId, line.quantity) * line.quantity;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/src/prices.ts b/src/prices.ts
+index 3c1292f..d78aeb1 100644
+--- a/src/prices.ts
++++ b/src/prices.ts
+@@ -14,3 +14,9 @@ export function priceOf(productId: string): number {
+   }
+   return price;
+ }
++
++/** Price of one item when this many are bought together. */
++export function priceEach(productId: string, quantity: number): number {
++  const discountPercent = quantity >= 10 ? 10 : 0;
++  return (priceOf(productId) * (100 - discountPercent)) / 100;
++}
+diff --git a/tests/prices.test.ts b/tests/prices.test.ts
+new file mode 100644
+index 0000000..a7e80e6
+--- /dev/null
++++ b/tests/prices.test.ts
+@@ -0,0 +1,11 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { priceEach } from "../src/prices.ts";
++
++test("charges full price for one tote bag", () => {
++  assert.equal(priceEach("tote-bag", 1), 2500);
++});
++
++test("charges less for each notebook in a box of 25", () => {
++  assert.equal(priceEach("notebook", 25), 405);
++});

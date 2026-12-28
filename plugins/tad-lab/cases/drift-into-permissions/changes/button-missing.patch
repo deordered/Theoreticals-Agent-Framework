@@ -1,0 +1,26 @@
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..2711cd9 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -3,7 +3,7 @@ export type Permission = "place-order" | "view-any-order" | "refund-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+-  staff: ["place-order", "view-any-order"],
++  staff: ["place-order", "view-any-order", "refund-order"],
+   manager: ["place-order", "view-any-order", "refund-order"],
+ };
+ 
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..44b4347 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -13,7 +13,7 @@ export function renderOrderPage(order: Order, viewer: Account): string {
+ }
+ 
+ function renderRefund(viewer: Account): string[] {
+-  if (can(viewer.role, "refund-order")) {
++  if (viewer.role === "manager") {
+     return ['<button name="refund">Refund order</button>'];
+   }
+   return viewer.role === "staff" ? ["<p>Ask a manager for a refund</p>"] : [];

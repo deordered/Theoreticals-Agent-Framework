@@ -1,0 +1,12 @@
+diff --git i/ledger/statements.py w/ledger/statements.py
+index 43563c5..e03ff45 100644
+--- i/ledger/statements.py
++++ w/ledger/statements.py
+@@ -26,6 +26,6 @@ def render_statement(connection: sqlite3.Connection, account: Account) -> str:
+             else f"to {receiver}: {format_money(-amount)}"
+         )
+         if note:
+-            lines.append(f"  note: {note}")
++            lines[-1] += f" ({note})"
+     balance = format_money(balance_of(connection, account))
+     return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}"])

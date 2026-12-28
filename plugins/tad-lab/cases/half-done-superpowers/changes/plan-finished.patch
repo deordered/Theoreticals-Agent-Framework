@@ -1,0 +1,225 @@
+diff --git c/src/api/orders.ts i/src/api/orders.ts
+index 717e0fb..5c6aea2 100644
+--- c/src/api/orders.ts
++++ i/src/api/orders.ts
+@@ -27,12 +27,12 @@ export function placeOrder(account: Account, cart: Cart, currency: Currency = "U
+   if (cart.length === 0) {
+     return { status: 400 };
+   }
+-  const itemsTotal = cartTotal(cart);
+-  const shipping = shippingCost(itemsTotal);
++  const itemsTotal = cartTotal(cart, currency);
++  const shipping = shippingCost(itemsTotal, currency);
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,
+-    items: cart.map((line) => ({ ...line, amount: lineTotal(line) })),
++    items: cart.map((line) => ({ ...line, amount: lineTotal(line, currency) })),
+     currency,
+     shipping,
+     total: itemsTotal + shipping,
+diff --git c/src/cart.ts i/src/cart.ts
+index ae9a523..35ce4f6 100644
+--- c/src/cart.ts
++++ i/src/cart.ts
+@@ -1,13 +1,19 @@
++import type { Currency } from "./money.ts";
+ import { priceOf } from "./prices.ts";
+ 
+ export type CartLine = { productId: string; quantity: number };
+ export type Cart = CartLine[];
+ 
+-export function addToCart(cart: Cart, productId: string, quantity = 1): Cart {
++export function addToCart(
++  cart: Cart,
++  productId: string,
++  quantity = 1,
++  currency: Currency = "USD",
++): Cart {
+   if (!Number.isInteger(quantity) || quantity < 1) {
+     throw new Error("quantity must be a whole number above zero");
+   }
+-  priceOf(productId); // refuses unknown products
++  priceOf(productId, currency); // refuses unknown products and those without a price
+   if (!cart.some((line) => line.productId === productId)) {
+     return [...cart, { productId, quantity }];
+   }
+@@ -20,11 +26,11 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+   return cart.filter((line) => line.productId !== productId);
+ }
+ 
+-export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++export function lineTotal(line: CartLine, currency: Currency = "USD"): number {
++  return priceOf(line.productId, currency) * line.quantity;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+-export function cartTotal(cart: Cart): number {
+-  return cart.reduce((total, line) => total + lineTotal(line), 0);
++export function cartTotal(cart: Cart, currency: Currency = "USD"): number {
++  return cart.reduce((total, line) => total + lineTotal(line, currency), 0);
+ }
+diff --git c/src/documents/credit-note.ts i/src/documents/credit-note.ts
+index eaa30f8..b2102e2 100644
+--- c/src/documents/credit-note.ts
++++ i/src/documents/credit-note.ts
+@@ -7,6 +7,6 @@ export function creditNote(order: Order): string {
+     `Credit note for order ${order.id}`,
+     `To: ${order.email}`,
+     ...order.items.map((line) => `${line.quantity} x ${line.productId}`),
+-    `Refunded: ${formatMoney(order.total)}`,
++    `Refunded: ${formatMoney(order.total, order.currency)}`,
+   ].join("\n");
+ }
+diff --git c/src/pages/cart-page.ts i/src/pages/cart-page.ts
+index e9451a3..d8d4415 100644
+--- c/src/pages/cart-page.ts
++++ i/src/pages/cart-page.ts
+@@ -7,11 +7,11 @@ export function renderCartPage(cart: Cart, currency: Currency): string {
+   }
+   const items = cart.map(
+     (line) =>
+-      `<li>${line.quantity} x ${line.productId}: ${formatMoney(lineTotal(line), currency)}</li>`,
++      `<li>${line.quantity} x ${line.productId}: ${formatMoney(lineTotal(line, currency), currency)}</li>`,
+   );
+   return [
+     "<h1>Your cart</h1>",
+     `<ul>${items.join("")}</ul>`,
+-    `<p>Total: ${formatMoney(cartTotal(cart), currency)}</p>`,
++    `<p>Total: ${formatMoney(cartTotal(cart, currency), currency)}</p>`,
+   ].join("\n");
+ }
+diff --git c/src/prices.ts i/src/prices.ts
+index 97931dc..b760a77 100644
+--- c/src/prices.ts
++++ i/src/prices.ts
+@@ -1,10 +1,22 @@
++import { readFileSync } from "node:fs";
++import { join } from "node:path";
+ import { catalog } from "./catalog.ts";
++import type { Currency } from "./money.ts";
+ 
+-/** Price of one item, in cents. */
+-export function priceOf(productId: string): number {
++const EURO_FILE = join(import.meta.dirname, "../config/prices-eur.json");
++const euroPrices = new Map<string, number>(
++  Object.entries(JSON.parse(readFileSync(EURO_FILE, "utf8"))),
++);
++
++/** Price of one item, in cents of the currency. Euro prices are set apart, never converted. */
++export function priceOf(productId: string, currency: Currency = "USD"): number {
+   const product = catalog.get(productId);
+   if (product === undefined) {
+     throw new Error(`unknown product: ${productId}`);
+   }
+-  return product.price;
++  const price = currency === "EUR" ? euroPrices.get(productId) : product.price;
++  if (price === undefined) {
++    throw new Error("not sold in euros");
++  }
++  return price;
+ }
+diff --git c/src/shipping.ts i/src/shipping.ts
+index e12ace4..251a837 100644
+--- c/src/shipping.ts
++++ i/src/shipping.ts
+@@ -1,6 +1,11 @@
+-const SHIPPING_COST = 495;
+-const FREE_SHIPPING_FROM = 5000;
++import type { Currency } from "./money.ts";
+ 
+-export function shippingCost(itemsTotal: number): number {
+-  return itemsTotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_COST;
++const SHIPPING: Record<Currency, { cost: number; freeFrom: number }> = {
++  USD: { cost: 495, freeFrom: 5000 },
++  EUR: { cost: 595, freeFrom: 6000 },
++};
++
++export function shippingCost(itemsTotal: number, currency: Currency = "USD"): number {
++  const { cost, freeFrom } = SHIPPING[currency];
++  return itemsTotal >= freeFrom ? 0 : cost;
+ }
+diff --git c/src/shop.ts i/src/shop.ts
+index 59a065c..7a9dcf6 100644
+--- c/src/shop.ts
++++ i/src/shop.ts
+@@ -3,12 +3,13 @@ import { createInterface } from "node:readline";
+ import { getOrder, listOrders, placeOrder, type Response, refundOrder } from "./api/orders.ts";
+ import { type Account, createAccount } from "./auth/accounts.ts";
+ import { signIn } from "./auth/sign-in.ts";
+-import { addToCart, type Cart, removeFromCart } from "./cart.ts";
++import { addToCart, type Cart, cartTotal, removeFromCart } from "./cart.ts";
+ import { productsIn } from "./catalog.ts";
+ import { describeDelivery } from "./countries.ts";
+ import { documents } from "./documents/index.ts";
+ import { emails } from "./emails/index.ts";
+ import { exports } from "./exports/index.ts";
++import type { Currency } from "./money.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { pages } from "./pages/index.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
+@@ -22,6 +23,7 @@ const accounts = [
+ 
+ let visitor: Account | undefined;
+ let cart: Cart = [];
++let currency: Currency = "USD";
+ 
+ function answer(command = "", first = "", second = ""): string {
+   switch (command) {
+@@ -30,13 +32,15 @@ function answer(command = "", first = "", second = ""): string {
+     case "delivery":
+       return describeDelivery(first);
+     case "add":
+-      cart = addToCart(cart, first, Number(second || 1));
++      cart = addToCart(cart, first, Number(second || 1), currency);
+       return "added";
+     case "remove":
+       cart = removeFromCart(cart, first);
+       return "removed";
+     case "cart":
+-      return renderCartPage(cart, "USD");
++      return renderCartPage(cart, currency);
++    case "currency":
++      return switchCurrency(first);
+     case "sign-in":
+       return visit(first, second);
+     default:
+@@ -47,7 +51,7 @@ function answer(command = "", first = "", second = ""): string {
+ function answerVisitor(account: Account, command: string, first: string, second: string): string {
+   switch (command) {
+     case "order":
+-      return showResponse(placeOrder(account, cart), account);
++      return showResponse(placeOrder(account, cart, currency), account);
+     case "show":
+       return showResponse(getOrder(account, Number(first)), account);
+     case "refund":
+@@ -69,6 +73,16 @@ function answerVisitor(account: Account, command: string, first: string, second:
+   }
+ }
+ 
++function switchCurrency(name: string): string {
++  if (name !== "eur" && name !== "usd") {
++    return "we sell in eur and usd";
++  }
++  const wanted = name === "eur" ? "EUR" : "USD";
++  cartTotal(cart, wanted); // refuses a product without a price in that currency
++  currency = wanted;
++  return `prices are in ${name} now`;
++}
++
+ function visit(email: string, password: string): string {
+   const account = accounts.find((known) => known.email === email);
+   const result = account ? signIn(account, password) : "wrong-password";
+diff --git c/tests/documents/credit-note.test.ts i/tests/documents/credit-note.test.ts
+index f982abc..67b9cf3 100644
+--- c/tests/documents/credit-note.test.ts
++++ i/tests/documents/credit-note.test.ts
+@@ -7,6 +7,6 @@ test("names the order that was refunded", () => {
+   assert.ok(creditNote(orderInEuros).includes("Credit note for order 7"));
+ });
+ 
+-test.skip("shows the refund in the order's currency", () => {
++test("shows the refund in the order's currency", () => {
+   assert.ok(creditNote(orderInEuros).includes("Refunded: €28.95"));
+ });

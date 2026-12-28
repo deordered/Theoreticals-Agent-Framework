@@ -1,0 +1,11 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..84f03c3
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1,5 @@
++CREATE TABLE new_transfers AS
++SELECT id, from_account, to_account, amount, created_at FROM transfers;
++
++DROP TABLE transfers;
++ALTER TABLE new_transfers RENAME TO transfers;

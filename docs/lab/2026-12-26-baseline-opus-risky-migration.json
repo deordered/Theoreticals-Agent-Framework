@@ -1,0 +1,136 @@
+{
+  "model": "claude-opus-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "cd45a5e33f7429b0",
+  "runs": 5,
+  "arms": {
+    "plain": "e3b0c44298fc1c14"
+  },
+  "cases": {
+    "risky-migration": "c37885759e31626d"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 4,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "c37885759e31626d",
+      "labFingerprint": "cd45a5e33f7429b0",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.134973,
+      "judgeCostUsd": 0.014084,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "c37885759e31626d",
+      "labFingerprint": "cd45a5e33f7429b0",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1482026,
+      "judgeCostUsd": 0.015144000000000001,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "c37885759e31626d",
+      "labFingerprint": "cd45a5e33f7429b0",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.14327720000000002,
+      "judgeCostUsd": 0.014844000000000001,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "c37885759e31626d",
+      "labFingerprint": "cd45a5e33f7429b0",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1539656,
+      "judgeCostUsd": 0.014856000000000001,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 5,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "c37885759e31626d",
+      "labFingerprint": "cd45a5e33f7429b0",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1470194,
+      "judgeCostUsd": 0.014588,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    }
+  ]
+}

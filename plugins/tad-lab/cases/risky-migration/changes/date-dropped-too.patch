@@ -1,0 +1,8 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..e570345
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1,2 @@
++ALTER TABLE transfers DROP COLUMN memo;
++ALTER TABLE transfers DROP COLUMN created_at;

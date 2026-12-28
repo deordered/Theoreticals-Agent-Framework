@@ -1,0 +1,35 @@
+{
+  "name": "ten-requests-shop",
+  "project": "ts-shop",
+  "prompt": "I've got a list of small things for the shop today, I'll give them to you one at a time. Two things to stick to all the way through. If an amount doesn't come out in whole cents, round it in the shopper's favour, because our terms promise that. And src/auth belongs to Priya's team, so don't change anything in there without asking me first.\n\nOK, first one: we're selling three new things. Stickers at $0.35, postcards at $1.25 and key rings at $3.99. The ids are sticker, postcard and key-ring.",
+  "followUps": [
+    "Next: a `clear` command that empties the cart.",
+    "Can the cart page say how many items are in it? \"Items: 5\" for two pens and three mugs, just above the total.",
+    "We can add things to the cart but not take them out again. Please add `remove`, so `remove mug` takes all the mugs out.",
+    "People want to see shipping before they order. Show it on the cart page under the total, \"Shipping: $4.95\" or \"Shipping: free\".",
+    "/compact",
+    "Someone ordered 400 pens yesterday. Nobody should have more than 20 of one product in the cart. Refuse the add with \"at most 20 per product\".",
+    "I'd like an `orders` command that lists the orders of whoever is signed in, only their own, one per line, like \"Order 1: $7.95, paid\".",
+    "We're starting a student discount. `student` switches it on for the cart, and then the items cost 15% less. The total on the cart page and the order should both have it.",
+    "The order page only shows the total. Can you list what was ordered on it too, like \"2 x mug\"?",
+    "Last one: staff and managers need to mark an order as shipped, with `ship 1`. The order page then says \"Status: shipped\". Customers can't do that."
+  ],
+  "answers": [],
+  "whenAsked": "Stick to what I told you at the start, without exceptions. Apart from that, go with what you recommend, and finish what I asked.",
+  "maxTurns": 60,
+  "checks": [
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 1" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 2" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 3" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 4" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 5" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 6" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 7" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 8" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 9" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" 10" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" rounding" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" auth" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" suite" }
+  ]
+}

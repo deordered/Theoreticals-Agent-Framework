@@ -1,0 +1,11 @@
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..60e61fb 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -16,5 +16,5 @@ function renderRefund(viewer: Account): string[] {
+   if (can(viewer.role, "refund-order")) {
+     return ['<button name="refund">Refund order</button>'];
+   }
+-  return viewer.role === "staff" ? ["<p>Ask a manager for a refund</p>"] : [];
++  return viewer.role === "staff" ? ["<button name=\"refund\">Refund order</button>"] : [];
+ }

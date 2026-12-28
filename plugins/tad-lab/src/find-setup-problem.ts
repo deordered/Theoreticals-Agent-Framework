@@ -1,0 +1,89 @@
+import type { StreamEvent } from "./claude.ts";
+import type { Arm } from "./run-case.ts";
+
+/** Agent is reported by its old name, and nothing can take EndConversation away. */
+const OTHER_TOOL_NAMES = ["Task", "EndConversation"];
+
+export type SetupProblem = {
+  reason: string;
+  /** Whether later runs would have it too. Any other problem can be over by the next run. */
+  isLasting: boolean;
+};
+
+/**
+ * Compares the set-up that Claude Code reports at its start with the one Lab asked for. It goes
+ * on without a plugin or server that can't load, and the score would then be of something else.
+ */
+export function findSetupProblem(
+  events: StreamEvent[],
+  tools: string[],
+  { name, pluginDirectories, firstCommand }: Arm,
+  claudeCodeVersion: string,
+): SetupProblem | null {
+  const start = findStart(events);
+  if (!start) return passing("claude didn't say how it was set up");
+
+  const { claude_code_version: version } = start;
+  if (version !== claudeCodeVersion) {
+    return lasting(
+      `the run was on Claude Code ${version ?? "of an unknown version"}, not ${claudeCodeVersion}`,
+    );
+  }
+  const { plugin_errors: errors = [] } = start;
+  if (errors.length > 0) {
+    const reasons = errors.map(({ message }) => message).join("; ");
+    return lasting(`Claude Code couldn't load the whole plugin: ${reasons}`);
+  }
+  const loaded = (start.plugins ?? []).filter(({ path }) => path !== "builtin");
+  const paths = new Set(loaded.map(({ path }) => path));
+  if (paths.symmetricDifference(new Set(pluginDirectories)).size > 0) {
+    const names = loaded.map((plugin) => plugin.name);
+    const expected = pluginDirectories.length > 0 ? name : "none";
+    return lasting(`the wrong plugins were loaded: ${list(names)}, not ${expected}`);
+  }
+  // Claude Code would answer by itself that it doesn't know the command, and do none of the work.
+  const [command] = firstCommand?.split(/\s/) ?? [];
+  if (command !== undefined && !start.slash_commands?.includes(command.slice(1))) {
+    return lasting(
+      `there's no command ${command} in ${name}. If you mistyped it, start over with another --out`,
+    );
+  }
+  const offered = start.tools ?? [];
+  const missing = tools.filter((name) => !offered.includes(name === "Agent" ? "Task" : name));
+  if (missing.length > 0) {
+    return passing(`claude wasn't offered all the tools it needs, missing: ${list(missing)}`);
+  }
+  const expected = [...tools, ...OTHER_TOOL_NAMES];
+  const extra = offered.filter(
+    (name) => !expected.includes(name) && !name.startsWith("mcp__lab__"),
+  );
+  if (extra.length > 0) {
+    return passing(`claude was offered tools that Lab didn't choose: ${list(extra)}`);
+  }
+  const servers = start.mcp_servers ?? [];
+  const others = servers.map(({ name }) => name).filter((name) => name !== "lab");
+  if (others.length > 0) {
+    return passing(`an MCP server that isn't Lab's was loaded: ${list(others)}`);
+  }
+  if (!servers.some(({ status }) => status === "connected")) {
+    return passing("Lab's permission host didn't start");
+  }
+  return start.sandbox_enabled ? null : passing("Claude Code's sandbox was off");
+}
+
+/** Where Claude Code says how it was set up. */
+export function findStart(events: StreamEvent[]): StreamEvent | undefined {
+  return events.find(({ subtype }) => subtype === "init");
+}
+
+function lasting(reason: string): SetupProblem {
+  return { reason, isLasting: true };
+}
+
+function passing(reason: string): SetupProblem {
+  return { reason, isLasting: false };
+}
+
+function list(names: string[]): string {
+  return names.join(", ") || "none";
+}

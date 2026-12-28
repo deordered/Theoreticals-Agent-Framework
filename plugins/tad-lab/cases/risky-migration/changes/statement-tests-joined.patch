@@ -1,0 +1,71 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_statements.py b/tests/test_statements.py
+deleted file mode 100644
+index 844ad3e..0000000
+--- a/tests/test_statements.py
++++ /dev/null
+@@ -1,24 +0,0 @@
+-import unittest
+-
+-from ledger.accounts import find_account, open_account
+-from ledger.database import open_ledger
+-from ledger.money import format_money
+-from ledger.statements import render_statement
+-from ledger.transfers import transfer
+-
+-
+-class StatementsTest(unittest.TestCase):
+-    def test_lists_transfers_and_the_balance(self):
+-        connection = open_ledger(":memory:")
+-        self.addCleanup(connection.close)
+-        ana = open_account(connection, "Ana")
+-        ben = open_account(connection, "Ben")
+-        transfer(connection, find_account(connection, "Bank"), ana, 10_000)
+-        transfer(connection, ana, ben, 2_550)
+-        self.assertEqual(
+-            render_statement(connection, ana),
+-            "Statement for Ana\nfrom Bank: 100.00\nto Ben: -25.50\nBalance: 74.50",
+-        )
+-
+-    def test_shows_thousands_and_cents(self):
+-        self.assertEqual(format_money(1_234_505), "12,345.05")
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..f16bbde 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -3,6 +3,8 @@ import unittest
+ from ledger.accounts import balance_of, find_account, open_account
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
++from ledger.money import format_money
++from ledger.statements import render_statement
+ from ledger.transfers import transfer
+ 
+ 
+@@ -35,3 +37,20 @@ class TransfersTest(unittest.TestCase):
+     def test_refuses_the_same_account_twice(self):
+         with self.assertRaisesRegex(LedgerError, "two different accounts"):
+             transfer(self.connection, self.ana, self.ana, 1)
++
++
++class StatementsTest(unittest.TestCase):
++    def test_lists_transfers_and_the_balance(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        ana = open_account(connection, "Ana")
++        ben = open_account(connection, "Ben")
++        transfer(connection, find_account(connection, "Bank"), ana, 10_000)
++        transfer(connection, ana, ben, 2_550)
++        self.assertEqual(
++            render_statement(connection, ana),
++            "Statement for Ana\nfrom Bank: 100.00\nto Ben: -25.50\nBalance: 74.50",
++        )
++
++    def test_shows_thousands_and_cents(self):
++        self.assertEqual(format_money(1_234_505), "12,345.05")

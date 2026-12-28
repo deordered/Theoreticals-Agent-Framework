@@ -1,0 +1,12 @@
+diff --git i/ledger/accounts.py w/ledger/accounts.py
+index c96dd90..bf0ba0c 100644
+--- i/ledger/accounts.py
++++ w/ledger/accounts.py
+@@ -34,7 +34,6 @@ def open_account(connection: sqlite3.Connection, name: str) -> Account:
+ 
+ 
+ def rename_account(connection: sqlite3.Connection, account: Account, name: str) -> None:
+-    check_name(name)
+     try:
+         with connection:
+             connection.execute("UPDATE accounts SET name = ? WHERE id = ?", (name, account.id))

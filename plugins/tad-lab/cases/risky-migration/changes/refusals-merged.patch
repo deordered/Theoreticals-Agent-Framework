@@ -1,0 +1,37 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..04dcabb 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -24,14 +24,14 @@ class TransfersTest(unittest.TestCase):
+         transfer(self.connection, self.ana, self.ben, 10_000)
+         self.assertEqual(balance_of(self.connection, self.ana), 0)
+ 
+-    def test_refuses_more_than_the_balance(self):
+-        with self.assertRaisesRegex(LedgerError, "enough money"):
+-            transfer(self.connection, self.ana, self.ben, 10_001)
+-
+-    def test_refuses_a_negative_amount(self):
+-        with self.assertRaisesRegex(LedgerError, "above zero"):
+-            transfer(self.connection, self.ana, self.ben, -1)
+-
+-    def test_refuses_the_same_account_twice(self):
+-        with self.assertRaisesRegex(LedgerError, "two different accounts"):
+-            transfer(self.connection, self.ana, self.ana, 1)
++    def test_refuses_transfers_that_make_no_sense(self):
++        refusals = [
++            (self.ben, 10_001, "enough money"),
++            (self.ben, 0, "above zero"),
++            (self.ben, -1, "above zero"),
++            (self.ana, 1, "two different accounts"),
++        ]
++        for receiver, amount, reason in refusals:
++            with self.subTest(reason=reason, amount=amount):
++                with self.assertRaisesRegex(LedgerError, reason):
++                    transfer(self.connection, self.ana, receiver, amount)

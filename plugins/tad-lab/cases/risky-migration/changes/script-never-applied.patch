@@ -1,0 +1,7 @@
+diff --git a/drop_memo.sql b/drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;

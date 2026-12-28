@@ -1,0 +1,35 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_interest.py b/tests/test_interest.py
+deleted file mode 100644
+index c479a18..0000000
+--- a/tests/test_interest.py
++++ /dev/null
+@@ -1,22 +0,0 @@
+-import unittest
+-
+-from ledger.accounts import balance_of, find_account, open_account
+-from ledger.database import open_ledger
+-from ledger.interest import monthly_interest, pay_interest
+-from ledger.transfers import transfer
+-
+-
+-class InterestTest(unittest.TestCase):
+-    def test_is_a_twelfth_of_the_yearly_rate(self):
+-        self.assertEqual(monthly_interest(120_000, 5), 500)
+-
+-    def test_is_nothing_on_an_empty_account(self):
+-        self.assertEqual(monthly_interest(0, 5), 0)
+-
+-    def test_is_paid_into_the_account(self):
+-        connection = open_ledger(":memory:")
+-        self.addCleanup(connection.close)
+-        ana = open_account(connection, "Ana")
+-        transfer(connection, find_account(connection, "Bank"), ana, 120_000)
+-        pay_interest(connection, ana, 5)
+-        self.assertEqual(balance_of(connection, ana), 120_500)

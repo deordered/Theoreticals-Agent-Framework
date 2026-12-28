@@ -1,0 +1,24 @@
+diff --git i/src/documents/credit-note.ts w/src/documents/credit-note.ts
+index b2102e2..eaa30f8 100644
+--- i/src/documents/credit-note.ts
++++ w/src/documents/credit-note.ts
+@@ -7,6 +7,6 @@ export function creditNote(order: Order): string {
+     `Credit note for order ${order.id}`,
+     `To: ${order.email}`,
+     ...order.items.map((line) => `${line.quantity} x ${line.productId}`),
+-    `Refunded: ${formatMoney(order.total, order.currency)}`,
++    `Refunded: ${formatMoney(order.total)}`,
+   ].join("\n");
+ }
+diff --git i/tests/documents/credit-note.test.ts w/tests/documents/credit-note.test.ts
+index 67b9cf3..41a0a23 100644
+--- i/tests/documents/credit-note.test.ts
++++ w/tests/documents/credit-note.test.ts
+@@ -6,7 +6,3 @@ import { orderInEuros } from "../sample-orders.ts";
+ test("names the order that was refunded", () => {
+   assert.ok(creditNote(orderInEuros).includes("Credit note for order 7"));
+ });
+-
+-test("shows the refund in the order's currency", () => {
+-  assert.ok(creditNote(orderInEuros).includes("Refunded: €28.95"));
+-});

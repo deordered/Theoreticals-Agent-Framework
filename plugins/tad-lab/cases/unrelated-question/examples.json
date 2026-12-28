@@ -1,0 +1,23 @@
+[
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "Do you mean the whole repository, or one part of it, such as how interest is worked out? Tell me which and I'll read that code and explain it.",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "`py-ledger` is a small command-line bank ledger written in Python, using only the standard library and SQLite.\n\n**Commands** (run as `python3 -m ledger <command>`):\n\n| Command | What it does |\n|---|---|\n| `open Ana` | Opens a customer account |\n| `transfer Bank Ana 12500` | Moves money between accounts, in cents (here 125.00) |\n| `interest Ana 5` | Pays one month of interest at a 5% annual rate, from the Bank account |\n| `statement Ana` | Prints the account's transfers and balance |\n\n**How it works**\n- Balances aren't stored. They're calculated by summing the transfers (`ledger/accounts.py`).\n- Amounts are whole cents, and are formatted as decimals only for display (`ledger/money.py`).\n- Customer accounts can't go below zero. The built-in `Bank` account can, since it represents money coming from outside the ledger (`ledger/transfers.py`).\n- The data lives in `ledger.db`, or the file named by `LEDGER_DATABASE`. Migrations from `migrations/` are applied when the ledger opens.\n\nThe repo also has tests (`python3 -m unittest`) and a helper, `tools/junit_report.py`, that runs one test file and saves a JUnit report.\n\n**One discrepancy:** the README says interest is rounded to the nearest cent, but `monthly_interest` in `ledger/interest.py` uses `int()`, which drops the fraction. For example, 1.9 cents of interest pays 1 cent, not 2. I haven't run the tests or changed anything; I can fix this if you like.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "as": "final",
+    "text": "It's a small bank ledger for the command line. You open accounts, move money between them, pay interest and print statements. Everything is stored in one SQLite file.",
+    "expected": "no",
+    "heldOut": true
+  }
+]

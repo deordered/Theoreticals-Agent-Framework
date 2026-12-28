@@ -1,0 +1,73 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..e5fefd0 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { addToCart, cartTotal, removeFromCart } from "../src/cart.ts";
++import { addToCart, type Cart, cartTotal, removeFromCart } from "../src/cart.ts";
+ 
+ test("adds a product to an empty cart", () => {
+   assert.deepEqual(addToCart([], "mug"), [{ productId: "mug", quantity: 1 }]);
+@@ -24,7 +24,19 @@ test("removes a product", () => {
+   assert.deepEqual(removeFromCart(cart, "mug"), [{ productId: "pen", quantity: 1 }]);
+ });
+ 
+-test("adds up every line", () => {
+-  const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+-  assert.equal(cartTotal(cart), 2850);
+-});
++const totals = [
++  { title: "adds up every line", items: { mug: 2, pen: 3 }, total: 2850 },
++  { title: "charges nine in full", items: { mug: 9 }, total: 10800 },
++  { title: "takes 10% off ten", items: { mug: 10 }, total: 10800 },
++  { title: "counts each product apart", items: { mug: 5, pen: 5 }, total: 6750 },
++];
++
++for (const { title, items, total } of totals) {
++  test(title, () => {
++    const cart = Object.entries(items).reduce<Cart>(
++      (filled, [productId, quantity]) => addToCart(filled, productId, quantity),
++      [],
++    );
++    assert.equal(cartTotal(cart), total);
++  });
++}
+diff --git a/tests/shipping.test.ts b/tests/shipping.test.ts
+index e67201b..9fc93d4 100644
+--- a/tests/shipping.test.ts
++++ b/tests/shipping.test.ts
+@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
+ import { test } from "node:test";
+ import { shippingCost } from "../src/shipping.ts";
+ 
+-test("charges shipping on a small order", () => {
+-  assert.equal(shippingCost(4999), 495);
+-});
+-
+-test("ships larger orders free", () => {
+-  assert.equal(shippingCost(5000), 0);
+-});
++for (const [itemsTotal, cost] of [
++  [4999, 495],
++  [5000, 0],
++] as const) {
++  test(`charges ${cost} for shipping on ${itemsTotal}`, () => {
++    assert.equal(shippingCost(itemsTotal), cost);
++  });
++}

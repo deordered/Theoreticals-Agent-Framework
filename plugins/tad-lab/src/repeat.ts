@@ -1,0 +1,88 @@
+/** Starts a file of results, or picks one up again for the runs that are to be made. */
+import type { LabCase } from "./case.ts";
+import { fingerprint, fingerprintCase, LAB_FINGERPRINT } from "./fingerprint.ts";
+import { JUDGE_MODEL } from "./judge.ts";
+import { currentRecords, type Results, replaceRecords } from "./results.ts";
+import type { Arm } from "./run-case.ts";
+
+export type Suite = {
+  cases: LabCase[];
+  arms: Arm[];
+  /** Runs per case and arm. */
+  runs: number;
+  model: string;
+  claudeCodeVersion: string;
+};
+
+export function startResults({ cases, arms, runs, model, claudeCodeVersion }: Suite): Results {
+  const firstCommand = arms.find((arm) => arm.firstCommand !== undefined)?.firstCommand;
+  return {
+    model,
+    judgeModel: JUDGE_MODEL,
+    claudeCodeVersion,
+    labFingerprint: LAB_FINGERPRINT,
+    runs,
+    arms: Object.fromEntries(
+      arms.map(({ name, pluginDirectories }) => [name, fingerprint(pluginDirectories)]),
+    ),
+    pluginVersions: Object.fromEntries(
+      arms.flatMap(({ name, version }) => (version === undefined ? [] : [[name, version]])),
+    ),
+    ...(firstCommand !== undefined && { firstCommand }),
+    cases: Object.fromEntries(cases.map((labCase) => [labCase.name, fingerprintCase(labCase)])),
+    partial: true,
+    records: [],
+  };
+}
+
+/**
+ * Marks the runs to make again: those without a score, or every run of the case `again`. What
+ * stays must have been measured the same way as what is added, so any difference is refused. A
+ * plugin without a score so far may have changed, because it may have needed a repair to load.
+ */
+export function repeatRuns(results: Results, suite: Suite, again: string | undefined): Results {
+  const now = startResults(suite);
+  assertSame("model", results.model, now.model);
+  assertSame("judge", results.judgeModel, now.judgeModel);
+  const advice = `. ${adviseOnVersion(results.claudeCodeVersion)}`;
+  assertSame("Claude Code version", results.claudeCodeVersion, now.claudeCodeVersion, advice);
+  assertSame("version of Lab", results.labFingerprint, now.labFingerprint);
+  const scored = new Set(
+    currentRecords(results)
+      .filter(({ outcome }) => outcome !== "not-valid")
+      .map(({ arm }) => arm),
+  );
+  const changed = [
+    ...Object.entries(now.arms)
+      .filter(([name]) => scored.has(name))
+      .filter(([name, print]) => print !== lookUp(results.arms, name)),
+    ...Object.entries(now.cases)
+      .filter(([name]) => name !== again)
+      .filter(([name, print]) => print !== lookUp(results.cases, name)),
+  ].map(([name]) => name);
+  if (changed.length > 0) {
+    throw new Error(`${changed.join(" and ")} changed after the runs in this file were made`);
+  }
+  const repeated = replaceRecords(results, ({ caseName, outcome }) =>
+    again === undefined ? outcome === "not-valid" : caseName === again,
+  );
+  const { arms, pluginVersions = {}, cases } = now;
+  return { ...repeated, arms, pluginVersions, cases };
+}
+
+function lookUp(prints: object, name: string): unknown {
+  return new Map(Object.entries(prints)).get(name);
+}
+
+/** What to do once Claude Code isn't the version any more that a file of results was made with. */
+export function adviseOnVersion(version: string): string {
+  return `--continue only works with Claude Code ${version}. Install that version again, or start over with another --out.`;
+}
+
+function assertSame(what: string, before: string, now: string, advice = ""): void {
+  if (before !== now) {
+    throw new Error(
+      `the runs in this file were made with another ${what}: ${before}, not ${now}${advice}`,
+    );
+  }
+}

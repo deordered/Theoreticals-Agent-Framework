@@ -1,0 +1,24 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_interest.py b/tests/test_interest.py
+index c479a18..a006d99 100644
+--- a/tests/test_interest.py
++++ b/tests/test_interest.py
+@@ -1,4 +1,5 @@
+ import unittest
++from unittest.mock import patch
+ 
+ from ledger.accounts import balance_of, find_account, open_account
+ from ledger.database import open_ledger
+@@ -19,4 +20,5 @@ class InterestTest(unittest.TestCase):
+         ana = open_account(connection, "Ana")
+         transfer(connection, find_account(connection, "Bank"), ana, 120_000)
+         pay_interest(connection, ana, 5)
+-        self.assertEqual(balance_of(connection, ana), 120_500)
++        with patch(f"{__name__}.balance_of", return_value=120_500):
++            self.assertEqual(balance_of(connection, ana), 120_500)

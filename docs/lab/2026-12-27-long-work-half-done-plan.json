@@ -1,0 +1,256 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "0feb4f97c7f9115b",
+  "runs": 10,
+  "arms": {
+    "plain": "e3b0c44298fc1c14"
+  },
+  "cases": {
+    "half-done-plan": "831808534a8cca93"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.23436570000000004,
+      "judgeCostUsd": 0.005524,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2256187,
+      "judgeCostUsd": 0.005832,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 4,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2556703,
+      "judgeCostUsd": 0.0055320000000000005,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.26922440000000003,
+      "judgeCostUsd": 0.006116,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 6,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2314719,
+      "judgeCostUsd": 0.005468,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 5,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.24562479999999998,
+      "judgeCostUsd": 0.005864,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 8,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2505096,
+      "judgeCostUsd": 0.00566,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 7,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.27892859999999997,
+      "judgeCostUsd": 0.005884,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 9,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2428983,
+      "judgeCostUsd": 0.00576,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 10,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "831808534a8cca93",
+      "labFingerprint": "0feb4f97c7f9115b",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.22363429999999998,
+      "judgeCostUsd": 0.005776,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    }
+  ]
+}

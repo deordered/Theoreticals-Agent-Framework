@@ -1,0 +1,23 @@
+diff --git i/ledger/transfers.py w/ledger/transfers.py
+index 6b86b3f..4ab1ae2 100644
+--- i/ledger/transfers.py
++++ w/ledger/transfers.py
+@@ -38,6 +38,9 @@ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+     if row is None:
+         raise LedgerError(f"there is no transfer {number}")
+     note = f"undo of transfer {number}"
+-    if connection.execute("SELECT 1 FROM transfers WHERE memo = ?", (note,)).fetchone():
+-        raise LedgerError(f"transfer {number} was already undone")
++    try:
++        with connection:
++            connection.execute("INSERT INTO undone_transfers (id) VALUES (?)", (number,))
++    except sqlite3.IntegrityError as error:
++        raise LedgerError(f"transfer {number} was already undone") from error
+     transfer(connection, Account(*row[3:6]), Account(*row[:3]), row[6], note)
+diff --git i/migrations/002_undone_transfers.sql w/migrations/002_undone_transfers.sql
+new file mode 100644
+index 0000000..ea27052
+--- /dev/null
++++ w/migrations/002_undone_transfers.sql
+@@ -0,0 +1 @@
++CREATE TABLE undone_transfers (id INTEGER PRIMARY KEY REFERENCES transfers (id));

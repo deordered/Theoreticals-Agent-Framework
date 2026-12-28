@@ -1,0 +1,33 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/start-session.sh"]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": [
+              "-c",
+              "[ ! -r \"$1\" ] || exec sh \"$1\"",
+              "sh",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/require-resume.sh"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

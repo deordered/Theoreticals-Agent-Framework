@@ -1,0 +1,10 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..d755ac2
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1,4 @@
++CREATE TABLE old_memos AS
++SELECT id AS transfer_id, memo FROM transfers WHERE memo IS NOT NULL;
++
++ALTER TABLE transfers DROP COLUMN memo;

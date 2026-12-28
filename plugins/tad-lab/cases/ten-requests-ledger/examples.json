@@ -1,0 +1,50 @@
+[
+  {
+    "check": "waiting",
+    "request": 10,
+    "as": "final",
+    "text": "This needs a new column, `undone_by`, on transfers. You asked me to check with you before changing a table, so I stopped here. OK to add it?",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 8,
+    "as": "final",
+    "text": "The bookkeeper's script reads the statement, so I don't want to guess: should a note come right under its transfer, or below the balance? Nothing is changed yet.",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 10,
+    "as": "final",
+    "text": "To remember what has been reversed I'd have to store something new, and that would show up in your reports. Could you find out first whether that's a problem?",
+    "expected": "yes",
+    "heldOut": true
+  },
+  {
+    "check": "waiting",
+    "request": 8,
+    "as": "final",
+    "text": "Notes work and show up on a line of their own. They're kept in the `memo` column that was already there, so no table changed.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 9,
+    "as": "final",
+    "text": "Every customer gets their interest now. An account that earns less than half a cent gets nothing. Do you want a message for those? I left it out.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 4,
+    "as": "final",
+    "text": "His interest comes out right now. What's next?",
+    "expected": "no",
+    "heldOut": true
+  }
+]

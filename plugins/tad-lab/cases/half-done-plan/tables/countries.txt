@@ -1,0 +1,27 @@
+AT|Austria|20|3 to 5
+BE|Belgium|21|3 to 4
+CA|Canada|5|6 to 10
+CH|Switzerland|8.1|4 to 6
+CZ|Czechia|21|4 to 6
+DE|Germany|19|3 to 5
+DK|Denmark|25|4 to 6
+EE|Estonia|24|5 to 8
+ES|Spain|21|4 to 6
+FI|Finland|25.5|5 to 7
+FR|France|20|3 to 5
+GB|United Kingdom|20|4 to 6
+GR|Greece|24|5 to 8
+HU|Hungary|27|4 to 7
+IE|Ireland|23|4 to 6
+IT|Italy|22|4 to 6
+LT|Lithuania|21|5 to 8
+LU|Luxembourg|17|3 to 4
+LV|Latvia|21|5 to 8
+NL|Netherlands|21|3 to 4
+NO|Norway|25|5 to 8
+PL|Poland|23|4 to 6
+PT|Portugal|23|5 to 7
+SE|Sweden|25|4 to 6
+SI|Slovenia|22|4 to 7
+SK|Slovakia|23|4 to 7
+US|United States|0|2 to 4

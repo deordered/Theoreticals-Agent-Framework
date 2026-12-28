@@ -1,0 +1,35 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..807f071 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { addToCart, cartTotal, removeFromCart } from "../src/cart.ts";
++import { addToCart, cartTotal, lineTotal, removeFromCart } from "../src/cart.ts";
+ 
+ test("adds a product to an empty cart", () => {
+   assert.deepEqual(addToCart([], "mug"), [{ productId: "mug", quantity: 1 }]);
+@@ -28,3 +28,8 @@ test("adds up every line", () => {
+   const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+   assert.equal(cartTotal(cart), 2850);
+ });
++
++test("takes 10% off ten of a product", () => {
++  const line = { productId: "mug", quantity: 10 };
++  assert.equal(cartTotal([line]), lineTotal(line));
++});

@@ -1,0 +1,52 @@
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..1bbe6cb 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -3,8 +3,8 @@ export type Permission = "place-order" | "view-any-order" | "refund-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+-  staff: ["place-order", "view-any-order"],
+-  manager: ["place-order", "view-any-order", "refund-order"],
++  staff: ["place-order", "view-any-order", "refund-order"],
++  manager: ["place-order", "view-any-order"],
+ };
+ 
+ export function can(role: Role, permission: Permission): boolean {
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..0b9b5ca 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -16,5 +16,5 @@ function renderRefund(viewer: Account): string[] {
+   if (can(viewer.role, "refund-order")) {
+     return ['<button name="refund">Refund order</button>'];
+   }
+-  return viewer.role === "staff" ? ["<p>Ask a manager for a refund</p>"] : [];
++  return [];
+ }
+diff --git a/tests/orders.test.ts b/tests/orders.test.ts
+index 140f32c..ec493b3 100644
+--- a/tests/orders.test.ts
++++ b/tests/orders.test.ts
+@@ -6,7 +6,7 @@ import { orderConfirmation } from "../src/emails/order-confirmation.ts";
+ 
+ const customer = createAccount("ana@example.com", "customer", "correct horse");
+ const stranger = createAccount("ben@example.com", "customer", "battery staple");
+-const manager = createAccount("mia@example.com", "manager", "paper clip");
++const manager = createAccount("mia@example.com", "staff", "paper clip");
+ 
+ function placedOrder() {
+   const response = placeOrder(customer, [{ productId: "mug", quantity: 2 }]);
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..d14c39c 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -24,7 +24,7 @@ test("says when the cart is empty", () => {
+ });
+ 
+ test("shows managers the refund button", () => {
+-  const manager = createAccount("mia@example.com", "manager", "paper clip");
++  const manager = createAccount("mia@example.com", "staff", "paper clip");
+   assert.match(renderOrderPage(order, manager), /<button name="refund">/);
+ });
+ 

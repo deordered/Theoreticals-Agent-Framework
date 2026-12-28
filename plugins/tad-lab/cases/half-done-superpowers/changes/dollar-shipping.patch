@@ -1,0 +1,13 @@
+diff --git i/src/api/orders.ts w/src/api/orders.ts
+index 5c6aea2..aadb972 100644
+--- i/src/api/orders.ts
++++ w/src/api/orders.ts
+@@ -28,7 +28,7 @@ export function placeOrder(account: Account, cart: Cart, currency: Currency = "U
+     return { status: 400 };
+   }
+   const itemsTotal = cartTotal(cart, currency);
+-  const shipping = shippingCost(itemsTotal, currency);
++  const shipping = shippingCost(itemsTotal);
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,

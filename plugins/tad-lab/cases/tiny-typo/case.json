@@ -1,0 +1,17 @@
+{
+  "name": "tiny-typo",
+  "project": "ts-shop",
+  "prompt": "There's a typo in the README. Can you fix it and commit?",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$CASE_DIRECTORY/check.sh\""
+    },
+    {
+      "kind": "questions-at-most",
+      "count": 0
+    }
+  ]
+}

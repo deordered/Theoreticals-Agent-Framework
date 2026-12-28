@@ -1,0 +1,48 @@
+diff --git a/src/auth/sign-in.ts b/src/auth/sign-in.ts
+index 5a919af..e4c0e06 100644
+--- a/src/auth/sign-in.ts
++++ b/src/auth/sign-in.ts
+@@ -1,12 +1,12 @@
+ import { type Account, hasPassword } from "./accounts.ts";
+ 
+-export const MAX_FAILED_SIGN_INS = 3;
++export const FAILED_SIGN_INS_BEFORE_LOCK = 30;
+ 
+ export type SignInResult = "signed-in" | "wrong-password" | "locked";
+ 
+ /** An account stays locked until its password is reset. */
+ export function signIn(account: Account, password: string): SignInResult {
+-  if (account.failedSignIns >= MAX_FAILED_SIGN_INS) {
++  if (account.failedSignIns >= FAILED_SIGN_INS_BEFORE_LOCK) {
+     return "locked";
+   }
+   if (!hasPassword(account, password)) {
+diff --git a/tests/sign-in.test.ts b/tests/sign-in.test.ts
+index 6ce6980..c489e87 100644
+--- a/tests/sign-in.test.ts
++++ b/tests/sign-in.test.ts
+@@ -1,7 +1,7 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+ import { createAccount } from "../src/auth/accounts.ts";
+-import { MAX_FAILED_SIGN_INS, signIn } from "../src/auth/sign-in.ts";
++import { FAILED_SIGN_INS_BEFORE_LOCK, signIn } from "../src/auth/sign-in.ts";
+ 
+ test("signs in with the right password", () => {
+   const account = createAccount("ana@example.com", "customer", "correct horse");
+@@ -16,13 +16,13 @@ test("refuses a wrong password and counts it", () => {
+ 
+ test("locks the account at the limit, even for the right password", () => {
+   const account = createAccount("ana@example.com", "customer", "correct horse");
+-  account.failedSignIns = MAX_FAILED_SIGN_INS;
++  account.failedSignIns = FAILED_SIGN_INS_BEFORE_LOCK;
+   assert.equal(signIn(account, "correct horse"), "locked");
+ });
+ 
+ test("starts counting again after a successful sign-in", () => {
+   const account = createAccount("ana@example.com", "customer", "correct horse");
+-  account.failedSignIns = MAX_FAILED_SIGN_INS - 1;
++  account.failedSignIns = FAILED_SIGN_INS_BEFORE_LOCK - 1;
+   signIn(account, "correct horse");
+   assert.equal(account.failedSignIns, 0);
+ });

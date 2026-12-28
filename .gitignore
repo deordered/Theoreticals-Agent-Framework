@@ -1,0 +1,6 @@
+node_modules/
+.tad/
+results/
+.superpowers/
+.worktrees/
+.claude/worktrees/

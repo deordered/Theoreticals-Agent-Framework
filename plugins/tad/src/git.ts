@@ -1,0 +1,69 @@
+import { spawnSync } from "node:child_process";
+
+/** Variables that would lead git to another repo than the one in the folder. */
+const LEADS_ELSEWHERE = ["GIT_COMMON_DIR", "GIT_DIR", "GIT_OBJECT_DIRECTORY", "GIT_WORK_TREE"];
+
+type GitOptions = {
+  encoding?: BufferEncoding;
+  /** Git names the index it's about to commit in a variable. Without this, the repo's own counts. */
+  usesCommitIndex?: boolean;
+};
+type GitResult = { status: number | null; output: string; errorOutput: string };
+
+/**
+ * Runs git in a folder. It never waits for a lock, never tidies up the user's index and never
+ * fetches anything.
+ */
+export function tryGit(folder: string, args: string[], options: GitOptions = {}) {
+  const { encoding = "utf8", usesCommitIndex = false } = options;
+  const environment: NodeJS.ProcessEnv = {
+    ...process.env,
+    GIT_OPTIONAL_LOCKS: "0",
+    GIT_NO_LAZY_FETCH: "1",
+  };
+  const dropped = usesCommitIndex ? LEADS_ELSEWHERE : [...LEADS_ELSEWHERE, "GIT_INDEX_FILE"];
+  for (const name of dropped) delete environment[name];
+  const { error, status, stdout, stderr } = spawnSync("git", ["-C", folder, ...args], {
+    encoding,
+    env: environment,
+    maxBuffer: Number.POSITIVE_INFINITY,
+  });
+  if (error) throw new Error(`can't start git: ${error.message}`);
+  return { status, output: stdout, errorOutput: stderr } satisfies GitResult;
+}
+
+/** Runs git, which has to succeed, and returns what it prints. */
+export function runGit(folder: string, args: string[], options?: GitOptions): string {
+  const { status, output, errorOutput } = tryGit(folder, args, options);
+  if (status !== 0) throw new Error(`git ${args[0]} failed in ${folder}: ${errorOutput.trim()}`);
+  return output;
+}
+
+/** The top folder of the repo that a folder is in, or null when it isn't in one. */
+export function findRoot(folder: string): string | null {
+  const { status, output } = tryGit(folder, ["rev-parse", "--show-toplevel"]);
+  return status === 0 && output !== "\n" ? output.replace(/\n$/, "") : null;
+}
+
+const DEFAULT_BRANCHES = ["main", "master"];
+const BRANCH = "refs/heads/";
+
+/** Null without a branch, and before the first commit, which may be on any branch. */
+export function readBranch(root: string): string | null {
+  const hasCommit = tryGit(root, ["rev-parse", "--quiet", "--verify", "HEAD"]).status === 0;
+  const ref = hasCommit ? readLink(root, "HEAD") : null;
+  return ref?.startsWith(BRANCH) ? ref.slice(BRANCH.length) : null;
+}
+
+export function isDefaultBranch(root: string, branch: string): boolean {
+  const remoteDefault = readLink(root, "refs/remotes/origin/HEAD");
+  return remoteDefault === null
+    ? DEFAULT_BRANCHES.includes(branch)
+    : remoteDefault === `refs/remotes/origin/${branch}`;
+}
+
+/** The full name of the ref that a ref such as HEAD leads to. A tag can share a short name. */
+function readLink(root: string, ref: string): string | null {
+  const { status, output } = tryGit(root, ["symbolic-ref", "--quiet", ref]);
+  return status === 0 ? output.trimEnd() : null;
+}

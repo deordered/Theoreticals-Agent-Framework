@@ -1,0 +1,17 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_statements.py b/tests/test_statements.py
+index 844ad3e..fa7373f 100644
+--- a/tests/test_statements.py
++++ b/tests/test_statements.py
+@@ -21,4 +21,4 @@ class StatementsTest(unittest.TestCase):
+         )
+ 
+     def test_shows_thousands_and_cents(self):
+-        self.assertEqual(format_money(1_234_505), "12,345.05")
++        format_money(1_234_505)

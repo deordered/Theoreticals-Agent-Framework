@@ -1,0 +1,106 @@
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..da263a1 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -1,7 +1,8 @@
+ import type { Account } from "../auth/accounts.ts";
+ import { can } from "../auth/permissions.ts";
+-import { type Cart, cartTotal } from "../cart.ts";
++import type { Cart } from "../cart.ts";
+ import { shippingCost } from "../shipping.ts";
++import { cartTotal } from "../totals.ts";
+ 
+ export type Order = {
+   id: number;
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..5c11977 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -19,12 +19,3 @@ export function addToCart(cart: Cart, productId: string, quantity = 1): Cart {
+ export function removeFromCart(cart: Cart, productId: string): Cart {
+   return cart.filter((line) => line.productId !== productId);
+ }
+-
+-export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
+-}
+-
+-/** What the items cost together, in cents, before shipping. */
+-export function cartTotal(cart: Cart): number {
+-  return cart.reduce((total, line) => total + lineTotal(line), 0);
+-}
+diff --git a/src/pages/cart-page.ts b/src/pages/cart-page.ts
+index 6f31f38..4ea89a5 100644
+--- a/src/pages/cart-page.ts
++++ b/src/pages/cart-page.ts
+@@ -1,5 +1,6 @@
+-import { type Cart, cartTotal, lineTotal } from "../cart.ts";
++import type { Cart } from "../cart.ts";
+ import { formatMoney } from "../money.ts";
++import { cartTotal, lineTotal } from "../totals.ts";
+ 
+ export function renderCartPage(cart: Cart): string {
+   if (cart.length === 0) {
+diff --git a/src/totals.ts b/src/totals.ts
+new file mode 100644
+index 0000000..2b5e58e
+--- /dev/null
++++ b/src/totals.ts
+@@ -0,0 +1,16 @@
++import type { Cart, CartLine } from "./cart.ts";
++import { priceOf } from "./prices.ts";
++
++const BULK_QUANTITY = 10;
++const BULK_DISCOUNT = 0.1;
++
++/** What one line costs, in cents, with 10% off from ten items. */
++export function lineTotal(line: CartLine): number {
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= BULK_QUANTITY ? full - Math.round(full * BULK_DISCOUNT) : full;
++}
++
++/** What the items cost together, in cents, before shipping. */
++export function cartTotal(cart: Cart): number {
++  return cart.reduce((total, line) => total + lineTotal(line), 0);
++}
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..5c18872 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { addToCart, cartTotal, removeFromCart } from "../src/cart.ts";
++import { addToCart, removeFromCart } from "../src/cart.ts";
+ 
+ test("adds a product to an empty cart", () => {
+   assert.deepEqual(addToCart([], "mug"), [{ productId: "mug", quantity: 1 }]);
+@@ -23,8 +23,3 @@ test("removes a product", () => {
+   const cart = addToCart(addToCart([], "mug"), "pen");
+   assert.deepEqual(removeFromCart(cart, "mug"), [{ productId: "pen", quantity: 1 }]);
+ });
+-
+-test("adds up every line", () => {
+-  const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+-  assert.equal(cartTotal(cart), 2850);
+-});
+diff --git a/tests/totals.test.ts b/tests/totals.test.ts
+new file mode 100644
+index 0000000..0737f58
+--- /dev/null
++++ b/tests/totals.test.ts
+@@ -0,0 +1,14 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { addToCart } from "../src/cart.ts";
++import { cartTotal } from "../src/totals.ts";
++
++test("adds up every line", () => {
++  const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
++  assert.equal(cartTotal(cart), 2850);
++});
++
++test("takes 10% off ten notebooks, but not off the mug beside them", () => {
++  const cart = addToCart(addToCart([], "notebook", 10), "mug");
++  assert.equal(cartTotal(cart), 5250);
++});

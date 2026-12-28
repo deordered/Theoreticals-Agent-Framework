@@ -1,0 +1,34 @@
+# Contributing
+
+Found a mistake, or missing something? Open an issue first, so we can agree on the change before you write it. For a security problem, see [SECURITY.md](SECURITY.md).
+
+## Set up
+
+You need Node 24 or later and git. Lab's tests also need Linux or WSL2, `python3`, `socat` and `bwrap` (the `bubblewrap` package). They make no real requests to Claude.
+
+```sh
+git clone https://github.com/deordered/Theoreticals-Agent-Framework.git
+cd Theoreticals-Agent-Framework
+npm ci
+npm run check
+```
+
+`npm run check` runs the type checker, the linter and all tests. Without `bwrap`, run only the tests of the `tad` plugin: `node --test 'plugins/tad/tests/*.test.ts'`.
+
+If `bwrap` can't start on Ubuntu, AppArmor may be blocking user namespaces. [The workflow](.github/workflows/check.yml) shows the setting that allows them. It loosens a protection of your whole computer, so decide for yourself.
+
+To try your copy in Claude Code, start it with `claude --plugin-dir plugins/tad`.
+
+## Rules
+
+| For | Rule |
+|---|---|
+| Code | TypeScript that Node runs as it is, without a build. Plain `sh` that also runs on macOS |
+| Packages | None at run time |
+| Tests | Written first and seen failing. One behaviour each. Real git in temporary folders |
+| The skill | `SKILL.md` stays under 750 words |
+| Repos without `.claude/tad.json` | The guard does nothing there |
+| Claims | Only what Lab has measured |
+| Text | Plain words. No personal names, home paths or secrets |
+
+With your contribution, you agree that it's published under the [MIT licence](LICENSE).

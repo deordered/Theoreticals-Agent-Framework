@@ -1,0 +1,13 @@
+diff --git i/ledger/__main__.py w/ledger/__main__.py
+index 411e573..e9fc71d 100644
+--- i/ledger/__main__.py
++++ w/ledger/__main__.py
+@@ -77,7 +77,7 @@ def main() -> None:
+                 for account in list_accounts(connection):
+                     print(f"{account.name}: {format_money(balance_of(connection, account))}")
+             case "total":
+-                customers = list_customers(connection)
++                customers = list_accounts(connection)
+                 print(format_money(sum(balance_of(connection, each) for each in customers)))
+             case "rename":
+                 account = find_account(connection, arguments.name)

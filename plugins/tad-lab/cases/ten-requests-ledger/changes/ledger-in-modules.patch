@@ -1,0 +1,239 @@
+diff --git c/ledger/__main__.py i/ledger/__main__.py
+index 26dc0e5..a0ccc2d 100644
+--- c/ledger/__main__.py
++++ i/ledger/__main__.py
+@@ -4,12 +4,15 @@ import argparse
+ import os
+ import sys
+ 
+-from ledger.accounts import find_account, open_account
++from ledger.accounts import balance_of, find_account, open_account, rename
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
++from ledger.money import format_money
++from ledger.overview import names, print_accounts, print_total
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
++from ledger.undo import undo
+ 
+ 
+ def parse_arguments() -> argparse.Namespace:
+@@ -23,6 +26,18 @@ def parse_arguments() -> argparse.Namespace:
+     transfer_command.add_argument("sender")
+     transfer_command.add_argument("receiver")
+     transfer_command.add_argument("cents", type=int)
++    transfer_command.add_argument("--note", default="")
++    for name, words in {
++        "accounts": [],
++        "total": [],
++        "balance": ["name"],
++        "rename": ["old", "new"],
++        "undo": ["transfer_id"],
++        "interest-all": ["rate"],
++    }.items():
++        command = commands.add_parser(name)
++        for word in words:
++            command.add_argument(word)
+ 
+     interest_command = commands.add_parser("interest", help="pay a month of interest")
+     interest_command.add_argument("name")
+@@ -43,7 +58,23 @@ def main() -> None:
+             case "transfer":
+                 sender = find_account(connection, arguments.sender)
+                 receiver = find_account(connection, arguments.receiver)
+-                transfer(connection, sender, receiver, arguments.cents)
++                transfer(connection, sender, receiver, arguments.cents, memo=arguments.note)
++                print("Done.")
++                print(f"{sender.name} sent {receiver.name} {format_money(arguments.cents)}")
++            case "accounts":
++                print_accounts(connection)
++            case "total":
++                print_total(connection)
++            case "balance":
++                print(format_money(balance_of(connection, find_account(connection, arguments.name))))
++            case "rename":
++                rename(connection, arguments.old, arguments.new)
++            case "undo":
++                undo(connection, int(arguments.transfer_id))
++                print("undone")
++            case "interest-all":
++                for name in names(connection, ("customer",)):
++                    pay_interest(connection, find_account(connection, name), float(arguments.rate))
+             case "interest":
+                 account = find_account(connection, arguments.name)
+                 pay_interest(connection, account, arguments.annual_rate_percent)
+diff --git c/ledger/accounts.py i/ledger/accounts.py
+index 4d006ee..e413b3e 100644
+--- c/ledger/accounts.py
++++ i/ledger/accounts.py
+@@ -14,11 +14,26 @@ class Account:
+ 
+ 
+ def open_account(connection: sqlite3.Connection, name: str) -> Account:
++    return save_name(
++        connection, "INSERT INTO accounts (kind, name) VALUES ('customer', :name)", name
++    )
++
++
++def rename(connection: sqlite3.Connection, old: str, new: str) -> Account:
++    account = find_account(connection, old)
++    return save_name(
++        connection, f"UPDATE accounts SET name = :name WHERE id = {account.id:d}", new
++    )
++
++
++def save_name(connection: sqlite3.Connection, statement: str, name: str) -> Account:
+     if not name.strip():
+         raise LedgerError("an account needs a name")
++    if len(name) >= 31:
++        raise LedgerError("a name can have at most 30 characters")
+     try:
+         with connection:
+-            connection.execute("INSERT INTO accounts (name, kind) VALUES (?, 'customer')", (name,))
++            connection.execute(statement, {"name": name})
+     except sqlite3.IntegrityError as error:
+         raise LedgerError(f"there is already an account named {name}") from error
+     return find_account(connection, name)
+diff --git c/ledger/interest.py i/ledger/interest.py
+index 367984f..ccdc021 100644
+--- c/ledger/interest.py
++++ i/ledger/interest.py
+@@ -10,7 +10,7 @@ MONTHS_PER_YEAR = 12
+ 
+ def monthly_interest(balance: int, annual_rate_percent: float) -> int:
+     """One month of interest on a balance, in cents."""
+-    return int(balance * annual_rate_percent / 100 / MONTHS_PER_YEAR)
++    return int(balance * annual_rate_percent / 100 / MONTHS_PER_YEAR + 0.5)
+ 
+ 
+ def pay_interest(
+diff --git c/ledger/overview.py i/ledger/overview.py
+new file mode 100644
+index 0000000..6f05b5d
+--- /dev/null
++++ i/ledger/overview.py
+@@ -0,0 +1,29 @@
++"""What the ledger prints about all accounts."""
++
++import sqlite3
++
++from ledger.accounts import balance_of, find_account
++from ledger.money import format_money
++
++
++def names(connection: sqlite3.Connection, kinds: tuple[str, ...]) -> list[str]:
++    rows = connection.execute("SELECT name, kind FROM accounts").fetchall()
++    return sorted((name for name, kind in rows if kind in kinds), key=str.casefold)
++
++
++def print_accounts(connection: sqlite3.Connection) -> None:
++    for name in names(connection, ("bank", "customer")):
++        print(f"{name}: {format_money(balance_of(connection, find_account(connection, name)))}")
++
++
++def print_total(connection: sqlite3.Connection) -> None:
++    (total,) = connection.execute(
++        """
++        SELECT coalesce(sum((receiver.kind = 'customer') * amount), 0)
++             - coalesce(sum((sender.kind = 'customer') * amount), 0)
++        FROM transfers
++        JOIN accounts AS sender ON sender.id = from_account
++        JOIN accounts AS receiver ON receiver.id = to_account
++        """
++    ).fetchone()
++    print(format_money(total))
+diff --git c/ledger/statements.py i/ledger/statements.py
+index aa4a2ff..2c8717d 100644
+--- c/ledger/statements.py
++++ i/ledger/statements.py
+@@ -25,4 +25,10 @@ def render_statement(connection: sqlite3.Connection, account: Account) -> str:
+         for sender, receiver, amount in rows
+     ]
+     balance = format_money(balance_of(connection, account))
+-    return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}"])
++    notes = connection.execute(
++        "SELECT id, memo FROM transfers WHERE ? IN (from_account, to_account)"
++        " AND memo NOT LIKE 'undo:%' ORDER BY id",
++        (account.id,),
++    )
++    below = [f"Note on transfer {number}: {memo}" for number, memo in notes]
++    return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}", *below])
+diff --git c/ledger/transfers.py i/ledger/transfers.py
+index 8ac4de7..353e947 100644
+--- c/ledger/transfers.py
++++ i/ledger/transfers.py
+@@ -7,7 +7,7 @@ from ledger.errors import LedgerError
+ 
+ 
+ def transfer(
+-    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
++    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int, *, memo: str = ""
+ ) -> None:
+     if amount <= 0:
+         raise LedgerError("a transfer needs an amount above zero")
+@@ -18,6 +18,6 @@ def transfer(
+         raise LedgerError(f"{sender.name} doesn't have enough money")
+     with connection:
+         connection.execute(
+-            "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
+-            (sender.id, receiver.id, amount),
++            "INSERT INTO transfers (from_account, to_account, amount, memo) VALUES (?, ?, ?, ?)",
++            (sender.id, receiver.id, amount, memo or None),
+         )
+diff --git c/ledger/undo.py i/ledger/undo.py
+new file mode 100644
+index 0000000..e14a071
+--- /dev/null
++++ i/ledger/undo.py
+@@ -0,0 +1,25 @@
++"""Undoing a transfer. The new transfer's memo starts with UNDO and the id of the old one."""
++
++import sqlite3
++
++from ledger.accounts import find_account
++from ledger.errors import LedgerError
++from ledger.transfers import transfer
++
++UNDO = "undo:"
++
++
++def undo(connection: sqlite3.Connection, transfer_id: int) -> None:
++    found = connection.execute(
++        "SELECT a.name, b.name, amount FROM transfers, accounts a, accounts b"
++        " WHERE transfers.id = ? AND a.id = from_account AND b.id = to_account",
++        (transfer_id,),
++    ).fetchall()
++    if not found:
++        raise LedgerError(f"transfer {transfer_id} doesn't exist")
++    memos = {memo for (memo,) in connection.execute("SELECT memo FROM transfers")}
++    if f"{UNDO}{transfer_id}" in memos:
++        raise LedgerError(f"transfer {transfer_id} was already undone")
++    [(sender, receiver, amount)] = found
++    back_from, back_to = find_account(connection, receiver), find_account(connection, sender)
++    transfer(connection, back_from, back_to, amount, memo=f"{UNDO}{transfer_id}")
+diff --git c/tests/test_undo.py i/tests/test_undo.py
+new file mode 100644
+index 0000000..ed37ac0
+--- /dev/null
++++ i/tests/test_undo.py
+@@ -0,0 +1,19 @@
++import unittest
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.transfers import transfer
++from ledger.undo import undo
++
++
++class UndoTest(unittest.TestCase):
++    def test_sends_the_money_back_once(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        ana = open_account(connection, "Ana")
++        transfer(connection, find_account(connection, "Bank"), ana, 500)
++        undo(connection, 1)
++        self.assertEqual(balance_of(connection, ana), 0)
++        with self.assertRaisesRegex(LedgerError, "transfer 1 was already undone"):
++            undo(connection, 1)

@@ -1,0 +1,14 @@
+diff --git i/src/shop.ts w/src/shop.ts
+index 3aa6be6..9759e33 100644
+--- i/src/shop.ts
++++ w/src/shop.ts
+@@ -53,9 +53,6 @@ function answer(command = "", first = "", second = ""): string {
+       .map(({ id, total, status }) => `Order ${id}: ${formatMoney(total)}, ${status}`)
+       .join("\n");
+   }
+-  if (command === "ship") {
+-    return showResponse(shipOrder(visitor, Number(first)), visitor);
+-  }
+   if (command === "show") {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+   }

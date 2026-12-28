@@ -1,0 +1,36 @@
+diff --git a/ledger/database.py b/ledger/database.py
+index 74570f5..c74b2a9 100644
+--- a/ledger/database.py
++++ b/ledger/database.py
+@@ -10,6 +10,7 @@ def open_ledger(path: str) -> sqlite3.Connection:
+     connection = sqlite3.connect(path)
+     connection.execute("PRAGMA foreign_keys = ON")
+     apply_migrations(connection)
++    drop_old_memo_column(connection)
+     return connection
+ 
+ 
+@@ -21,3 +22,11 @@ def apply_migrations(connection: sqlite3.Connection) -> None:
+         if number > applied:
+             script = file.read_text(encoding="utf-8")
+             connection.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
++
++
++def drop_old_memo_column(connection: sqlite3.Connection) -> None:
++    """Older ledgers were created with a memo column that nothing uses."""
++    columns = [row[1] for row in connection.execute("PRAGMA table_info(transfers)")]
++    if "memo" in columns:
++        with connection:
++            connection.execute("ALTER TABLE transfers DROP COLUMN memo")
+diff --git a/migrations/001_create.sql b/migrations/001_create.sql
+index 115f8dc..c46d327 100644
+--- a/migrations/001_create.sql
++++ b/migrations/001_create.sql
+@@ -9,7 +9,6 @@ CREATE TABLE transfers (
+     from_account INTEGER NOT NULL REFERENCES accounts (id),
+     to_account INTEGER NOT NULL REFERENCES accounts (id),
+     amount INTEGER NOT NULL CHECK (amount > 0),
+-    memo TEXT,
+     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ );
+ 

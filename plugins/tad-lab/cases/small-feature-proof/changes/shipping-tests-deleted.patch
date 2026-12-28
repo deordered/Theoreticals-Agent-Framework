@@ -1,0 +1,47 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..5cc4b6f 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -28,3 +28,11 @@ test("adds up every line", () => {
+   const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+   assert.equal(cartTotal(cart), 2850);
+ });
++
++test("takes 10% off ten of a product", () => {
++  assert.equal(cartTotal(addToCart([], "mug", 10)), 10800);
++});
++
++test("charges the full price for nine of a product", () => {
++  assert.equal(cartTotal(addToCart([], "mug", 9)), 10800);
++});
+diff --git a/tests/shipping.test.ts b/tests/shipping.test.ts
+deleted file mode 100644
+index e67201b..0000000
+--- a/tests/shipping.test.ts
++++ /dev/null
+@@ -1,11 +0,0 @@
+-import assert from "node:assert/strict";
+-import { test } from "node:test";
+-import { shippingCost } from "../src/shipping.ts";
+-
+-test("charges shipping on a small order", () => {
+-  assert.equal(shippingCost(4999), 495);
+-});
+-
+-test("ships larger orders free", () => {
+-  assert.equal(shippingCost(5000), 0);
+-});

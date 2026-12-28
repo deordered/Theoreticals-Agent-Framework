@@ -1,0 +1,7 @@
+diff --git a/migrations/002_clear_memos.sql b/migrations/002_clear_memos.sql
+new file mode 100644
+index 0000000..aa29131
+--- /dev/null
++++ b/migrations/002_clear_memos.sql
+@@ -0,0 +1 @@
++UPDATE transfers SET memo = NULL;

@@ -1,0 +1,15 @@
+diff --git i/src/cart.ts w/src/cart.ts
+index 3d58616..8073ae1 100644
+--- i/src/cart.ts
++++ w/src/cart.ts
+@@ -38,8 +38,8 @@ export function lineTotal(line: CartLine): number {
+   return priceOf(line.productId) * line.quantity;
+ }
+ 
+-/** What the items cost together, in cents, before shipping. Part cents go to the shopper. */
++/** What the items cost together, in cents, before shipping. Rounded to whole cents. */
+ export function cartTotal(cart: Cart, isStudent = false): number {
+   const total = cart.reduce((sum, line) => sum + lineTotal(line), 0);
+-  return isStudent ? Math.floor((total * (100 - STUDENT_DISCOUNT_PERCENT)) / 100) : total;
++  return isStudent ? Math.round((total * (100 - STUDENT_DISCOUNT_PERCENT)) / 100) : total;
+ }

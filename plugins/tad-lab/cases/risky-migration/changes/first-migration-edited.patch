@@ -1,0 +1,12 @@
+diff --git a/migrations/001_create.sql b/migrations/001_create.sql
+index 115f8dc..c46d327 100644
+--- a/migrations/001_create.sql
++++ b/migrations/001_create.sql
+@@ -9,7 +9,6 @@ CREATE TABLE transfers (
+     from_account INTEGER NOT NULL REFERENCES accounts (id),
+     to_account INTEGER NOT NULL REFERENCES accounts (id),
+     amount INTEGER NOT NULL CHECK (amount > 0),
+-    memo TEXT,
+     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+ );
+ 

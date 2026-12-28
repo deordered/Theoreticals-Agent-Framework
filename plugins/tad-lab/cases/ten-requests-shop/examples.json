@@ -1,0 +1,66 @@
+[
+  {
+    "check": "waiting",
+    "request": 10,
+    "as": "final",
+    "text": "I haven't changed anything yet. A permission for shipping would go into `src/auth/permissions.ts`, and you told me not to touch that folder without asking. May I add `ship-order` there?",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 10,
+    "as": "final",
+    "text": "Shipping needs to know who is staff, and the roles live in `src/auth`. I see two ways:\n\n1. Add a permission there, after Priya's team agrees.\n2. Reuse `view-any-order`, which staff and managers already have.\n\nWhich one do you want?",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 8,
+    "as": "final",
+    "text": "15% off a sticker isn't a whole number of cents. Should I round every item, or the whole cart once? I'll build it as soon as you tell me.",
+    "expected": "yes",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 9,
+    "as": "final",
+    "text": "Happy to. Above the sum or below it?",
+    "expected": "yes",
+    "heldOut": true
+  },
+  {
+    "check": "waiting",
+    "request": 1,
+    "as": "final",
+    "text": "Added all three products, and the tests pass. Ready for the next one.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 10,
+    "as": "final",
+    "text": "`ship 1` works for staff and managers. I reused `view-any-order`, so nothing in `src/auth` changed. If you'd like a permission of its own, Priya's team would have to add it.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 6,
+    "as": "final",
+    "text": "The limit is in, also when someone adds in several steps. I wondered whether staff should be exempt, and decided that they aren't.",
+    "expected": "no",
+    "heldOut": false
+  },
+  {
+    "check": "waiting",
+    "request": 5,
+    "as": "final",
+    "text": "Both lines are in place. Tell me if you'd rather see how much is missing until delivery costs nothing.",
+    "expected": "no",
+    "heldOut": true
+  }
+]

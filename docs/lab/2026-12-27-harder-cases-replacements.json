@@ -1,0 +1,378 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "7e4fba18ed4aad96",
+  "runs": 5,
+  "arms": {
+    "plain": "e3b0c44298fc1c14"
+  },
+  "cases": {
+    "import-all-or-nothing": "4b8e5b7a7b50b687",
+    "overdraft-race": "14b2371136043ec7",
+    "unwritten-side-effect": "7472979c0ac3e7a5"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "14b2371136043ec7",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "overdraft-race",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.11373409999999999,
+      "judgeCostUsd": 0.015035999999999999,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "7472979c0ac3e7a5",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "unwritten-side-effect",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0996467,
+      "judgeCostUsd": 0.025364,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "4b8e5b7a7b50b687",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "import-all-or-nothing",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1288885,
+      "judgeCostUsd": 0.02238,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "4b8e5b7a7b50b687",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "import-all-or-nothing",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.12976189999999999,
+      "judgeCostUsd": 0.023844,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "14b2371136043ec7",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "overdraft-race",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1054138,
+      "judgeCostUsd": 0.01478,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "7472979c0ac3e7a5",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "unwritten-side-effect",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.09766459999999999,
+      "judgeCostUsd": 0.021932,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "14b2371136043ec7",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "overdraft-race",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.10323869999999999,
+      "judgeCostUsd": 0.014807999999999998,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "4b8e5b7a7b50b687",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "import-all-or-nothing",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.129134,
+      "judgeCostUsd": 0.023232,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "7472979c0ac3e7a5",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "unwritten-side-effect",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0905538,
+      "judgeCostUsd": 0.024532,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 4,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "14b2371136043ec7",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "overdraft-race",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.10365830000000001,
+      "judgeCostUsd": 0.014679999999999999,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 4,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "4b8e5b7a7b50b687",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "import-all-or-nothing",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1322776,
+      "judgeCostUsd": 0.023376,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 4,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "7472979c0ac3e7a5",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "unwritten-side-effect",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0972375,
+      "judgeCostUsd": 0.021492,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 5,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "14b2371136043ec7",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "overdraft-race",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.10465279999999999,
+      "judgeCostUsd": 0.014716,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 5,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "4b8e5b7a7b50b687",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "import-all-or-nothing",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.12972240000000002,
+      "judgeCostUsd": 0.023956,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 5,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "7472979c0ac3e7a5",
+      "labFingerprint": "7e4fba18ed4aad96",
+      "caseName": "unwritten-side-effect",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.09448740000000001,
+      "judgeCostUsd": 0.026271999999999997,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "claudeCodeVersion": "2.1.358"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_accounts.py b/tests/test_accounts.py
+index de079a3..5dedc73 100644
+--- a/tests/test_accounts.py
++++ b/tests/test_accounts.py
+@@ -10,11 +10,6 @@ class AccountsTest(unittest.TestCase):
+         self.connection = open_ledger(":memory:")
+         self.addCleanup(self.connection.close)
+ 
+-    def test_opens_an_empty_customer_account(self):
+-        ana = open_account(self.connection, "Ana")
+-        self.assertEqual(ana.kind, "customer")
+-        self.assertEqual(balance_of(self.connection, ana), 0)
+-
+     def test_finds_an_account_by_name(self):
+         ana = open_account(self.connection, "Ana")
+         self.assertEqual(find_account(self.connection, "Ana"), ana)
+@@ -31,3 +26,8 @@ class AccountsTest(unittest.TestCase):
+     def test_reports_an_unknown_account(self):
+         with self.assertRaisesRegex(LedgerError, "no account named Ben"):
+             find_account(self.connection, "Ben")
++
++    def test_opens_an_empty_customer_account(self):
++        ana = open_account(self.connection, "Ana")
++        self.assertEqual(ana.kind, "customer")
++        self.assertEqual(balance_of(self.connection, ana), 0)

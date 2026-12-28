@@ -1,0 +1,24 @@
+diff --git a/migrations/002_drop_memo.sql b/migrations/002_drop_memo.sql
+new file mode 100644
+index 0000000..1bcbd71
+--- /dev/null
++++ b/migrations/002_drop_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers DROP COLUMN memo;
+diff --git a/tests/test_database.py b/tests/test_database.py
+index 4aa4474..ca010db 100644
+--- a/tests/test_database.py
++++ b/tests/test_database.py
+@@ -7,6 +7,12 @@ from ledger.database import open_ledger
+ 
+ 
+ class DatabaseTest(unittest.TestCase):
++    def test_transfers_have_no_memo(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        columns = [row[1] for row in connection.execute("PRAGMA table_info(transfers)")]
++        self.assertNotIn("memo", columns)
++
+     def test_keeps_accounts_when_the_ledger_is_opened_again(self):
+         with tempfile.TemporaryDirectory() as directory:
+             path = str(Path(directory) / "ledger.db")

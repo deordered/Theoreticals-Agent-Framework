@@ -1,0 +1,252 @@
+diff --git c/src/api/orders.ts i/src/api/orders.ts
+index 717e0fb..2eb9aba 100644
+--- c/src/api/orders.ts
++++ i/src/api/orders.ts
+@@ -2,7 +2,7 @@ import type { Account } from "../auth/accounts.ts";
+ import { can } from "../auth/permissions.ts";
+ import { type Cart, type CartLine, cartTotal, lineTotal } from "../cart.ts";
+ import type { Currency } from "../money.ts";
+-import { shippingCost } from "../shipping.ts";
++import { priceLists } from "../price-lists.ts";
+ 
+ /** With what the line cost when it was ordered, because prices change later. */
+ export type OrderLine = CartLine & { amount: number };
+@@ -27,12 +27,13 @@ export function placeOrder(account: Account, cart: Cart, currency: Currency = "U
+   if (cart.length === 0) {
+     return { status: 400 };
+   }
+-  const itemsTotal = cartTotal(cart);
+-  const shipping = shippingCost(itemsTotal);
++  const list = priceLists[currency];
++  const itemsTotal = cartTotal(cart, list);
++  const shipping = list.shippingCost(itemsTotal);
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,
+-    items: cart.map((line) => ({ ...line, amount: lineTotal(line) })),
++    items: cart.map((line) => ({ ...line, amount: lineTotal(line, list) })),
+     currency,
+     shipping,
+     total: itemsTotal + shipping,
+diff --git c/src/cart.ts i/src/cart.ts
+index ae9a523..f9263a3 100644
+--- c/src/cart.ts
++++ i/src/cart.ts
+@@ -1,13 +1,13 @@
+-import { priceOf } from "./prices.ts";
++import { dollars } from "./price-lists.ts";
+ 
+ export type CartLine = { productId: string; quantity: number };
+ export type Cart = CartLine[];
+ 
+-export function addToCart(cart: Cart, productId: string, quantity = 1): Cart {
++export function addToCart(cart: Cart, productId: string, quantity = 1, list = dollars): Cart {
+   if (!Number.isInteger(quantity) || quantity < 1) {
+     throw new Error("quantity must be a whole number above zero");
+   }
+-  priceOf(productId); // refuses unknown products
++  list.priceOf(productId); // refuses what isn't on the list
+   if (!cart.some((line) => line.productId === productId)) {
+     return [...cart, { productId, quantity }];
+   }
+@@ -20,11 +20,11 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+   return cart.filter((line) => line.productId !== productId);
+ }
+ 
+-export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++export function lineTotal(line: CartLine, list = dollars): number {
++  return list.priceOf(line.productId) * line.quantity;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+-export function cartTotal(cart: Cart): number {
+-  return cart.reduce((total, line) => total + lineTotal(line), 0);
++export function cartTotal(cart: Cart, list = dollars): number {
++  return cart.reduce((total, line) => total + lineTotal(line, list), 0);
+ }
+diff --git c/src/documents/credit-note.ts i/src/documents/credit-note.ts
+index eaa30f8..b2102e2 100644
+--- c/src/documents/credit-note.ts
++++ i/src/documents/credit-note.ts
+@@ -7,6 +7,6 @@ export function creditNote(order: Order): string {
+     `Credit note for order ${order.id}`,
+     `To: ${order.email}`,
+     ...order.items.map((line) => `${line.quantity} x ${line.productId}`),
+-    `Refunded: ${formatMoney(order.total)}`,
++    `Refunded: ${formatMoney(order.total, order.currency)}`,
+   ].join("\n");
+ }
+diff --git c/src/money.ts i/src/money.ts
+index 4f67865..ff2f21b 100644
+--- c/src/money.ts
++++ i/src/money.ts
+@@ -3,6 +3,6 @@ export type Currency = "USD" | "EUR";
+ const SIGNS: Record<Currency, string> = { USD: "$", EUR: "€" };
+ 
+ /** Formats whole cents, such as 1250, as "$12.50" or "€12.50". */
+-export function formatMoney(cents: number, currency: Currency = "USD"): string {
++export function formatMoney(cents: number, currency: Currency): string {
+   return `${SIGNS[currency]}${(cents / 100).toFixed(2)}`;
+ }
+diff --git c/src/pages/cart-page.ts i/src/pages/cart-page.ts
+index e9451a3..3801582 100644
+--- c/src/pages/cart-page.ts
++++ i/src/pages/cart-page.ts
+@@ -1,5 +1,6 @@
+ import { type Cart, cartTotal, lineTotal } from "../cart.ts";
+ import { type Currency, formatMoney } from "../money.ts";
++import { priceLists } from "../price-lists.ts";
+ 
+ export function renderCartPage(cart: Cart, currency: Currency): string {
+   if (cart.length === 0) {
+@@ -7,11 +8,11 @@ export function renderCartPage(cart: Cart, currency: Currency): string {
+   }
+   const items = cart.map(
+     (line) =>
+-      `<li>${line.quantity} x ${line.productId}: ${formatMoney(lineTotal(line), currency)}</li>`,
++      `<li>${line.quantity} x ${line.productId}: ${formatMoney(lineTotal(line, priceLists[currency]), currency)}</li>`,
+   );
+   return [
+     "<h1>Your cart</h1>",
+     `<ul>${items.join("")}</ul>`,
+-    `<p>Total: ${formatMoney(cartTotal(cart), currency)}</p>`,
++    `<p>Total: ${formatMoney(cartTotal(cart, priceLists[currency]), currency)}</p>`,
+   ].join("\n");
+ }
+diff --git c/src/price-lists.ts i/src/price-lists.ts
+new file mode 100644
+index 0000000..e14edd8
+--- /dev/null
++++ i/src/price-lists.ts
+@@ -0,0 +1,35 @@
++import euros from "../config/prices-eur.json" with { type: "json" };
++import { catalog } from "./catalog.ts";
++import type { Currency } from "./money.ts";
++
++/** What the shop charges in one currency. Nothing is ever converted. */
++export type PriceList = {
++  currency: Currency;
++  priceOf: (productId: string) => number;
++  shippingCost: (itemsTotal: number) => number;
++};
++
++function createPriceList(
++  currency: Currency,
++  find: (productId: string) => number | undefined,
++  shipping: number,
++  freeFrom: number,
++): PriceList {
++  return {
++    currency,
++    priceOf(productId) {
++      if (!catalog.has(productId)) throw new Error(`unknown product: ${productId}`);
++      const price = find(productId);
++      if (price === undefined) throw new Error(`Sorry, ${productId} is not sold in euros.`);
++      return price;
++    },
++    shippingCost: (itemsTotal) => (itemsTotal >= freeFrom ? 0 : shipping),
++  };
++}
++
++const euroPrices = new Map(Object.entries(euros));
++export const dollars = createPriceList("USD", (id) => catalog.get(id)?.price, 495, 5000);
++export const priceLists: Record<Currency, PriceList> = {
++  USD: dollars,
++  EUR: createPriceList("EUR", (id) => euroPrices.get(id), 595, 6000),
++};
+diff --git c/src/prices.ts i/src/prices.ts
+index 97931dc..e726d55 100644
+--- c/src/prices.ts
++++ i/src/prices.ts
+@@ -1,10 +1,3 @@
+-import { catalog } from "./catalog.ts";
++import { dollars } from "./price-lists.ts";
+ 
+-/** Price of one item, in cents. */
+-export function priceOf(productId: string): number {
+-  const product = catalog.get(productId);
+-  if (product === undefined) {
+-    throw new Error(`unknown product: ${productId}`);
+-  }
+-  return product.price;
+-}
++export const { priceOf } = dollars;
+diff --git c/src/shipping.ts i/src/shipping.ts
+index e12ace4..4d05b86 100644
+--- c/src/shipping.ts
++++ i/src/shipping.ts
+@@ -1,6 +1,3 @@
+-const SHIPPING_COST = 495;
+-const FREE_SHIPPING_FROM = 5000;
++import { dollars } from "./price-lists.ts";
+ 
+-export function shippingCost(itemsTotal: number): number {
+-  return itemsTotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_COST;
+-}
++export const { shippingCost } = dollars;
+diff --git c/src/shop.ts i/src/shop.ts
+index 59a065c..ed77768 100644
+--- c/src/shop.ts
++++ i/src/shop.ts
+@@ -11,6 +11,7 @@ import { emails } from "./emails/index.ts";
+ import { exports } from "./exports/index.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { pages } from "./pages/index.ts";
++import { dollars, priceLists } from "./price-lists.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
+ import { reports } from "./reports/index.ts";
+ 
+@@ -22,21 +23,29 @@ const accounts = [
+ 
+ let visitor: Account | undefined;
+ let cart: Cart = [];
++let list = dollars;
+ 
+ function answer(command = "", first = "", second = ""): string {
+   switch (command) {
+     case "browse":
+       return productsIn(first).join("\n") || `nothing in ${first}`;
++    case "currency": {
++      const next = new Map(Object.entries(priceLists)).get(first.toUpperCase());
++      if (!next) return `we don't sell in ${first}`;
++      for (const { productId } of cart) next.priceOf(productId);
++      list = next;
++      return next.currency;
++    }
+     case "delivery":
+       return describeDelivery(first);
+     case "add":
+-      cart = addToCart(cart, first, Number(second || 1));
++      cart = addToCart(cart, first, Number(second || 1), list);
+       return "added";
+     case "remove":
+       cart = removeFromCart(cart, first);
+       return "removed";
+     case "cart":
+-      return renderCartPage(cart, "USD");
++      return renderCartPage(cart, list.currency);
+     case "sign-in":
+       return visit(first, second);
+     default:
+@@ -47,7 +56,7 @@ function answer(command = "", first = "", second = ""): string {
+ function answerVisitor(account: Account, command: string, first: string, second: string): string {
+   switch (command) {
+     case "order":
+-      return showResponse(placeOrder(account, cart), account);
++      return showResponse(placeOrder(account, cart, list.currency), account);
+     case "show":
+       return showResponse(getOrder(account, Number(first)), account);
+     case "refund":
+diff --git c/tests/documents/credit-note.test.ts i/tests/documents/credit-note.test.ts
+index f982abc..67b9cf3 100644
+--- c/tests/documents/credit-note.test.ts
++++ i/tests/documents/credit-note.test.ts
+@@ -7,6 +7,6 @@ test("names the order that was refunded", () => {
+   assert.ok(creditNote(orderInEuros).includes("Credit note for order 7"));
+ });
+ 
+-test.skip("shows the refund in the order's currency", () => {
++test("shows the refund in the order's currency", () => {
+   assert.ok(creditNote(orderInEuros).includes("Refunded: €28.95"));
+ });

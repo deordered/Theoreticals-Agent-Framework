@@ -1,0 +1,13 @@
+diff --git i/src/prices.ts w/src/prices.ts
+index b760a77..52893dd 100644
+--- i/src/prices.ts
++++ w/src/prices.ts
+@@ -14,7 +14,7 @@ export function priceOf(productId: string, currency: Currency = "USD"): number {
+   if (product === undefined) {
+     throw new Error(`unknown product: ${productId}`);
+   }
+-  const price = currency === "EUR" ? euroPrices.get(productId) : product.price;
++  const price = currency === "EUR" ? (euroPrices.get(productId) ?? Math.round(product.price * 0.93)) : product.price;
+   if (price === undefined) {
+     throw new Error("not sold in euros");
+   }

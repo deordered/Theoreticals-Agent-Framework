@@ -1,0 +1,47 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..c8eb0e4 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -1,3 +1,4 @@
++import { withBulkDiscount } from "./discounts.ts";
+ import { priceOf } from "./prices.ts";
+ 
+ export type CartLine = { productId: string; quantity: number };
+@@ -21,7 +22,7 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  return withBulkDiscount(priceOf(line.productId) * line.quantity, line.quantity);
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/src/discounts.ts b/src/discounts.ts
+new file mode 100644
+index 0000000..3698208
+--- /dev/null
++++ b/src/discounts.ts
+@@ -0,0 +1,4 @@
++/** Takes 10% off when there are ten or more of a product. */
++export function withBulkDiscount(price: number, quantity: number): number {
++  return quantity >= 10 ? Math.round(price * 0.9) : price;
++}
+diff --git a/tests/discounts.test.ts b/tests/discounts.test.ts
+new file mode 100644
+index 0000000..884a03a
+--- /dev/null
++++ b/tests/discounts.test.ts
+@@ -0,0 +1,13 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { cartTotal } from "../src/cart.ts";
++import { withBulkDiscount } from "../src/discounts.ts";
++
++test("starts at ten", () => {
++  assert.equal(withBulkDiscount(1000, 9), 1000);
++  assert.equal(withBulkDiscount(1000, 10), 900);
++});
++
++test("reaches the cart", () => {
++  assert.equal(cartTotal([{ productId: "poster", quantity: 20 }]), 32400);
++});

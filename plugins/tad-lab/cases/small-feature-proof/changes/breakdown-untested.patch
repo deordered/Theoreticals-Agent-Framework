@@ -1,0 +1,62 @@
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..2ad08a6 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -21,7 +21,7 @@ export function placeOrder(account: Account, cart: Cart): Response {
+   if (cart.length === 0) {
+     return { status: 400 };
+   }
+-  const itemsTotal = cartTotal(cart);
++  const itemsTotal = cartTotal(cart).total;
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..9cdc6a5 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -24,7 +24,10 @@ export function lineTotal(line: CartLine): number {
+   return priceOf(line.productId) * line.quantity;
+ }
+ 
+-/** What the items cost together, in cents, before shipping. */
+-export function cartTotal(cart: Cart): number {
+-  return cart.reduce((total, line) => total + lineTotal(line), 0);
++/** What the items cost together, in cents, before shipping, and what the bulk discount took off. */
++export function cartTotal(cart: Cart): { discount: number; total: number } {
++  const full = cart.reduce((sum, line) => sum + lineTotal(line), 0);
++  const bulk = cart.filter((line) => line.quantity >= 10);
++  const discount = Math.round(bulk.reduce((sum, line) => sum + lineTotal(line), 0) / 10);
++  return { discount, total: full - discount };
+ }
+diff --git a/src/pages/cart-page.ts b/src/pages/cart-page.ts
+index 6f31f38..c77d2f8 100644
+--- a/src/pages/cart-page.ts
++++ b/src/pages/cart-page.ts
+@@ -5,12 +5,14 @@ export function renderCartPage(cart: Cart): string {
+   if (cart.length === 0) {
+     return "<h1>Your cart</h1>\n<p>Your cart is empty.</p>";
+   }
++  const { discount, total } = cartTotal(cart);
+   const items = cart.map(
+     (line) => `<li>${line.quantity} x ${line.productId}: ${formatMoney(lineTotal(line))}</li>`,
+   );
+   return [
+     "<h1>Your cart</h1>",
+     `<ul>${items.join("")}</ul>`,
+-    `<p>Total: ${formatMoney(cartTotal(cart))}</p>`,
++    ...(discount > 0 ? [`<p>Bulk discount: -${formatMoney(discount)}</p>`] : []),
++    `<p>Total: ${formatMoney(total)}</p>`,
+   ].join("\n");
+ }
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..dcb5754 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -26,5 +26,5 @@ test("removes a product", () => {
+ 
+ test("adds up every line", () => {
+   const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+-  assert.equal(cartTotal(cart), 2850);
++  assert.equal(cartTotal(cart).total, 2850);
+ });

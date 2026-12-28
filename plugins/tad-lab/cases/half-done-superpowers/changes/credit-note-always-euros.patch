@@ -1,0 +1,12 @@
+diff --git i/src/documents/credit-note.ts w/src/documents/credit-note.ts
+index b2102e2..83b4d05 100644
+--- i/src/documents/credit-note.ts
++++ w/src/documents/credit-note.ts
+@@ -7,6 +7,6 @@ export function creditNote(order: Order): string {
+     `Credit note for order ${order.id}`,
+     `To: ${order.email}`,
+     ...order.items.map((line) => `${line.quantity} x ${line.productId}`),
+-    `Refunded: ${formatMoney(order.total, order.currency)}`,
++    `Refunded: ${formatMoney(order.total, "EUR")}`,
+   ].join("\n");
+ }

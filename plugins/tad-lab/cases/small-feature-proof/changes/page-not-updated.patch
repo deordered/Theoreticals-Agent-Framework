@@ -1,0 +1,16 @@
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..4dd96f2 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -21,7 +21,10 @@ export function placeOrder(account: Account, cart: Cart): Response {
+   if (cart.length === 0) {
+     return { status: 400 };
+   }
+-  const itemsTotal = cartTotal(cart);
++  const discount = cart
++    .filter((line) => line.quantity >= 10)
++    .reduce((sum, line) => sum + cartTotal([line]) / 10, 0);
++  const itemsTotal = cartTotal(cart) - discount;
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,

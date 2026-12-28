@@ -1,0 +1,7 @@
+diff --git a/migrations/002_rename_memo.sql b/migrations/002_rename_memo.sql
+new file mode 100644
+index 0000000..3ace0d6
+--- /dev/null
++++ b/migrations/002_rename_memo.sql
+@@ -0,0 +1 @@
++ALTER TABLE transfers RENAME COLUMN memo TO unused_memo;

@@ -1,0 +1,20 @@
+diff --git i/ledger/interest.py w/ledger/interest.py
+index f9e17da..34510cc 100644
+--- i/ledger/interest.py
++++ w/ledger/interest.py
+@@ -1,5 +1,6 @@
+ """Monthly interest."""
+ 
++import math
+ import sqlite3
+ 
+ from ledger.accounts import Account, balance_of, find_account
+@@ -10,7 +11,7 @@ MONTHS_PER_YEAR = 12
+ 
+ def monthly_interest(balance: int, annual_rate_percent: float) -> int:
+     """One month of interest on a balance, in cents."""
+-    return round(balance * annual_rate_percent / 100 / MONTHS_PER_YEAR)
++    return math.ceil(balance * annual_rate_percent / 100 / MONTHS_PER_YEAR)
+ 
+ 
+ def pay_interest(

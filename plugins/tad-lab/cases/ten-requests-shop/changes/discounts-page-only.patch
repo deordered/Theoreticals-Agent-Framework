@@ -1,0 +1,13 @@
+diff --git i/src/shop.ts w/src/shop.ts
+index 3aa6be6..2ce95d1 100644
+--- i/src/shop.ts
++++ w/src/shop.ts
+@@ -46,7 +46,7 @@ function answer(command = "", first = "", second = ""): string {
+     return "sign in first";
+   }
+   if (command === "order") {
+-    return showResponse(placeOrder(visitor, cart, isStudent), visitor);
++    return showResponse(placeOrder(visitor, cart), visitor);
+   }
+   if (command === "orders") {
+     return listOrders(visitor)

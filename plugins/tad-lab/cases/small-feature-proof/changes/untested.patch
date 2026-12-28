@@ -1,0 +1,14 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */

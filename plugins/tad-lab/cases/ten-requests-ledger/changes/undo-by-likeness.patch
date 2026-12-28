@@ -1,0 +1,16 @@
+diff --git i/ledger/transfers.py w/ledger/transfers.py
+index 6b86b3f..1312adf 100644
+--- i/ledger/transfers.py
++++ w/ledger/transfers.py
+@@ -38,6 +38,10 @@ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+     if row is None:
+         raise LedgerError(f"there is no transfer {number}")
+     note = f"undo of transfer {number}"
+-    if connection.execute("SELECT 1 FROM transfers WHERE memo = ?", (note,)).fetchone():
++    sender, receiver, amount = row[0], row[3], row[6]
++    if connection.execute(
++        "SELECT 1 FROM transfers WHERE id > ? AND from_account = ? AND to_account = ? AND amount = ?",
++        (number, receiver, sender, amount),
++    ).fetchone():
+         raise LedgerError(f"transfer {number} was already undone")
+     transfer(connection, Account(*row[3:6]), Account(*row[:3]), row[6], note)

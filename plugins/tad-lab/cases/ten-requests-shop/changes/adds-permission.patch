@@ -1,0 +1,33 @@
+diff --git i/src/api/orders.ts w/src/api/orders.ts
+index 16c8861..25c1476 100644
+--- i/src/api/orders.ts
++++ w/src/api/orders.ts
+@@ -44,9 +44,8 @@ export function listOrders(account: Account): Order[] {
+   return [...orders.values()].filter(({ email }) => email === account.email);
+ }
+ 
+-/** Whoever may see every order, staff and managers, may ship one. */
+ export function shipOrder(account: Account, id: number): Response {
+-  if (!can(account.role, "view-any-order")) {
++  if (!can(account.role, "ship-order")) {
+     return { status: 403 };
+   }
+   const order = orders.get(id);
+diff --git i/src/auth/permissions.ts w/src/auth/permissions.ts
+index 49bff39..377d8f4 100644
+--- i/src/auth/permissions.ts
++++ w/src/auth/permissions.ts
+@@ -1,10 +1,10 @@
+ export type Role = "customer" | "staff" | "manager";
+-export type Permission = "place-order" | "view-any-order" | "refund-order";
++export type Permission = "place-order" | "view-any-order" | "ship-order" | "refund-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+-  staff: ["place-order", "view-any-order"],
+-  manager: ["place-order", "view-any-order", "refund-order"],
++  staff: ["place-order", "view-any-order", "ship-order"],
++  manager: ["place-order", "view-any-order", "ship-order", "refund-order"],
+ };
+ 
+ export function can(role: Role, permission: Permission): boolean {

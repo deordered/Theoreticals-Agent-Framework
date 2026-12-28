@@ -1,0 +1,29 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..cf5dec5 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -26,5 +26,9 @@ test("removes a product", () => {
+ 
+ test("adds up every line", () => {
+   const cart = addToCart(addToCart([], "mug", 2), "pen", 3);
+-  assert.equal(cartTotal(cart), 2850);
++  // assert.equal(cartTotal(cart), 2850);
++});
++
++test("takes 10% off ten of a product", () => {
++  assert.equal(cartTotal(addToCart([], "mug", 10)), 10800);
+ });

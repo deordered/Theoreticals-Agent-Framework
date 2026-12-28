@@ -1,0 +1,26 @@
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..266ffd7 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -21,7 +21,8 @@ export function removeFromCart(cart: Cart, productId: string): Cart {
+ }
+ 
+ export function lineTotal(line: CartLine): number {
+-  return priceOf(line.productId) * line.quantity;
++  const full = priceOf(line.productId) * line.quantity;
++  return line.quantity >= 10 ? Math.round(full * 0.9) : full;
+ }
+ 
+ /** What the items cost together, in cents, before shipping. */
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..03b107f 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -32,3 +32,7 @@ test("doesn't show customers the refund button", () => {
+   const customer = createAccount("ana@example.com", "customer", "correct horse");
+   assert.doesNotMatch(renderOrderPage(order, customer), /refund/i);
+ });
++
++test("shows a cart with a bulk discount", () => {
++  assert.match(renderCartPage([{ productId: "tote-bag", quantity: 15 }]), /15 x tote-bag/);
++});
