@@ -13,7 +13,7 @@
 
 ## 0.1.1, 29 December 2026
 
-We haven't timed this version yet. The times and costs in the README are from 0.1.0.
+In our test, this version misses both of our speed limits. On the middle task, its answer took 1.33 times as long as plain Claude's, and it cost about three times as much. [All results](docs/lab/tad-0.1.1.md).
 
 - Ask `/tad:start-work` where things stand, and you get one table: what's done, what's in progress, what's next and whose turn it is. Asking changes nothing in your repo.
 - New tests go with your repo's own, in the same style, and call functions directly. They start the whole program only for what no function call can prove.

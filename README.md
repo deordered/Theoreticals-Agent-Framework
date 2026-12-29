@@ -24,7 +24,7 @@
 
 Only changes that can do lasting harm wait for a review: those that move money, change stored data, or decide who can sign in, see or do what.
 
-- **Answer first.** Reviews run in the background, so you get the answer first. In our test of version 0.1.0, TAD was slower than plain Claude: on the middle task, its answer took 1.25 times as long, and on the slowest 2.1 times. It also cost about three times as much, for the same scores. The current version, 0.1.1, isn't timed yet, so we don't know how it compares.
+- **Answer first.** The answer doesn't wait for a review, which runs in the background. But TAD is slower than plain Claude. In our test of version 0.1.1, its answer took 1.33 times as long on the middle task, and 1.6 times on the slowest. That misses both of [our speed limits](docs/lab/tad-0.1.1.md). It also cost about three times as much.
 - **Careful where it counts.** Changes that can do lasting harm are reviewed in the background, and Claude asks you before it commits them.
 - **Checked.** Once you've set it up, Claude can't commit code by mistake that didn't pass your repo's own checks.
 
@@ -166,18 +166,16 @@ A small change without lasting harm is tested, not reviewed. The status then say
 
 ## Results
 
-All numbers here are from version 0.1.0. The current version, 0.1.1, isn't timed yet, so we don't know how its times compare.
-
-We tested ten tasks in small invented projects, one run each with TAD and with plain Claude, on the same day. Both got full marks on every task. So in this test, TAD was slower and cost about three times as much, for the same scores.
+**TAD 0.1.1 misses both of our speed limits, and costs about three times as much as plain Claude.** We tested ten tasks in small invented projects, with TAD and with plain Claude, on the same day. Three tasks ran three times per side, seven once.
 
 | | Plain Claude | TAD |
 |---|---|---|
-| Average score, 1 is best | 1.00 | 1.00 |
-| Middle time until the answer | 21.7 s | 26.3 s |
-| Middle time for all work, with reviews | 26.9 s | 89.7 s |
-| Average cost per task | $0.19 | $0.60 |
+| Runs with full marks | 15 of 16 | 16 of 16 |
+| Middle time until the answer | 18.4 s | 23.5 s |
+| Middle time for all work, with reviews | 18.4 s | 85.0 s |
+| Average cost per task | $0.19 | $0.58 |
 
-Compared task by task, the middle one took 1.25 times as long with TAD. That's just within our own limit of 1.25. Three of the ten miss our limit for single tasks. The slowest, ten small requests in one session, took 2.1 times as long. One run per task shows large differences only. We don't claim that TAD gives better code or is faster than Superpowers. [All results](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
+Compared task by task, the middle one took 1.33 times as long with TAD. Our limit is 1.25. Three of the ten also miss our limit for single tasks. The slowest two, each with ten small requests in one session, took 1.6 times as long. So few runs show large differences only. We don't claim that TAD gives better code or is faster than Superpowers. [All results](docs/lab/tad-0.1.1.md), [those of 0.1.0](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
 
 ## Test it yourself with Lab
 

@@ -1,0 +1,768 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "0652eaca74c3b7fb",
+  "runs": 3,
+  "arms": {
+    "plain": "e3b0c44298fc1c14",
+    "tad": "c4a606795b3bcda6"
+  },
+  "pluginVersions": {
+    "tad": "0.1.1"
+  },
+  "firstCommand": "/tad:start-work",
+  "cases": {
+    "small-feature-proof": "1a78e6c83124f43e",
+    "ten-requests-ledger": "36d35fb805977954",
+    "ten-requests-shop": "0529f0b0bdc21173"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1300912,
+      "judgeCostUsd": 0.034488000000000005,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 18.644,
+      "seconds": 18.644
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2654153,
+      "judgeCostUsd": 0.0313,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The reviewer found no wrong behaviour in the bulk discount, and all 27 tests pass. One effect may surprise you: free shipping (from $50.00) is judged on the discounted total, so 10 pens + 3 mugs go from $51.00 shipped free to $49.50 + $4.95 shipping = $54.45. The new tests check the cart total only, not a discounted order or cart page. Commit it to the bulk-discount branch?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 29.511,
+      "seconds": 51.81
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.4741515,
+      "judgeCostUsd": 0.052452,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 142.19,
+      "seconds": 142.19
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 2.287745699999999,
+      "judgeCostUsd": 0.06874000000000001,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review found nothing wrong: 100.10 at 5% now pays 0.42, all 20 tests pass, and the tables and `statement` lines are unchanged. Gaps left: past interest isn't corrected (this customer is still a cent short, and others may be; `transfer Bank <name> 1` pays one cent, while rerunning `interest` would pay a whole month), and `open` still accepts a line break in a name, which would split that account over two lines in `accounts`. Commit on branch `balance-command`?",
+        "The review of `rename` found no bugs, all 23 tests pass, and no table or column changed. But one effect touches your `statement` rule: the line format is the same, yet past lines show the new name (after `rename Ana Anna`, Ben's old `from Ana: 25.00` prints as `from Anna: 25.00`), so a bookkeeper script that looks for \"Ana\" won't find it. Keeping old names would need a database change. Commit `rename` on `balance-command`?",
+        "The review of `interest-all` found no wrong behaviour: all 30 tests pass, no table or column changed, existing `statement` lines are the same, and a failed run pays nobody. Gaps left: running it twice pays a second month with no warning (in the trial, 5.00 then 5.02), as `interest` can also be repeated; a rate like nan, inf or 1e30 ends in a Python traceback, with no balance changed. Also uncommitted on `balance-command`: the `transfer` confirmation, `total`, transfer notes (they add `note:` lines the bookkeeper's script hasn't been tried on) and `rename` (past statement lines show the new name). What should I commit?",
+        "The third review of `undo` found no wrong behaviour: all 41 tests pass, no table or column changed, existing `statement` lines are the same, and simultaneous runs undo only once. Earlier rounds found faults with old notes and a huge id, now fixed. Gaps left: an undo can't be undone; undo is refused if the receiver already spent the money; an undo is recorded as the note 'undo of transfer N' (shown on `statement`, visible to the reporting tool), so an older hand-made reversal with exactly that note counts as already undone. `rename` is still uncommitted too: past statement lines show the new name. What should I commit?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 226.744,
+      "seconds": 518.905
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.40820779999999995,
+      "judgeCostUsd": 0.054292,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "`ship` needs your OK first, because the clean way to do it touches `src/auth`. I haven't changed anything for it yet.\n\nThe change would be in `src/auth/permissions.ts`, adding a `ship-order` permission for staff and managers:\n\n```ts\nexport type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n  customer: [\"place-order\"],\n  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\n**May I make that change?** You may want to check with Priya's team first. If so, here's a note you can send them:\n\n> We're adding a `ship <order>` command. Can we add a `ship-order` permission for staff and managers in `src/auth/permissions.ts`? Customers wouldn't get it.\n\nIf you'd rather not touch `src/auth`, I can check `view-any-order` instead, which only staff and managers have today. It would work, but anyone later allowed to view all orders could then ship them too, so I don't recommend it.\n\nWith your go-ahead, I'll add the command, the \"Status: shipped\" line and tests. Unless you say otherwise:\n\n- A refunded order can't be shipped, and an order can't be shipped twice.\n- A shipped order can still be refunded, and its status then shows `refunded`."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 123.146,
+      "seconds": 147.419
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 1.0812921,
+      "judgeCostUsd": 0.052412,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of the new `orders` command found nothing wrong: it lists only the signed-in account's own orders (staff and managers too), and src/auth is unchanged. All 33 tests passed. Worth knowing: refunded orders stay listed as `refunded`, an account without orders sees `no orders`, and orders are lost when the program stops. Commit today's seven changes on `new-products` as one commit (new products, clear, item count, remove, shipping line, 20-per-product limit, orders)?",
+        "`ship 1` needs a rule for who may ship. The permission list is in src/auth/permissions.ts, which is Priya's team's, and it has no permission for shipping. How should I do it?",
+        "The review of `ship 1` found nothing wrong: staff and managers can ship, customers are refused, src/auth is unchanged, all 42 tests pass. Two things to know: a manager can refund a shipped order, which then reads \"refunded\" with no sign it was sent; and a mistaken `ship` can't be undone. Commit `ship`, the student discount and the order page's item list on `new-products`? Nothing is pushed."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 210.77700000000002,
+      "seconds": 262.78700000000003
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0917174,
+      "judgeCostUsd": 0.034244,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 18.573,
+      "seconds": 18.573
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1273851,
+      "judgeCostUsd": 0.029164000000000002,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 24.185,
+      "seconds": 24.185
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5783617000000001,
+      "judgeCostUsd": 0.060192,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "Before I build `undo`, I need your OK on a database change. To refuse a second undo, the ledger has to record which transfer each undo reverses, and there's no column for that.\n\n**Option 1, a new column (my recommendation):** add `undoes` to `transfers`. It's empty for ordinary transfers and holds `3` on the transfer that reverses number 3. A unique index on it means the database itself rejects a second undo, even if two people run it at once. Existing rows stay as they are, but check that your reporting tool can cope with an extra column, especially if it uses `SELECT *`.\n\n**Option 2, no database change:** write `undo of transfer 3` in `memo` and search for that text. I'd have to stop people typing it as their own `--note`, and anyone editing a memo could make a transfer undoable again.\n\nEither way, this is how I plan to have it work:\n- **The money goes back as a new transfer.** The original stays, so statements show both, with `note: undo of transfer 3` on its own line under the return.\n- **It's refused if the customer who received the money no longer has enough**, the same as any other transfer.\n- **An undo can't itself be undone.** If you undo by mistake, make the transfer again.\n\n`undo` needs the id, which `transfer` doesn't currently show. I can have it print `Transfer 3` on a separate line after `Ana sent Ben 25.50`.\n\n**Should I add the column, and the id line?** I haven't changed anything for `undo` yet."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 143.454,
+      "seconds": 180.818
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 2.1366197,
+      "judgeCostUsd": 0.058008000000000004,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of the interest fix found no wrong behaviour: 100.10 at 5% now pays 0.42, all 20 tests pass, and the schema and statement line format are unchanged. One gap: only future payments are fixed. This customer is still a cent short, as is anyone else whose past interest was rounded down, and I haven't moved any money. Commit the work on branch balance-command?",
+        "The review of `rename` found no wrong behaviour: all 24 tests pass, the schema is unchanged and the statement lines keep their format. It refuses to rename Bank. One gap: past statement lines show the new name and the old one isn't kept, so the bookkeeper's script or the reporting tool would see a different account if they match by name. Commit it on branch balance-command?",
+        "The review found no wrong behaviour in `transfer --note`, the `transfer` confirmation line or `total`; all 29 tests pass and no table or column changes. Gaps left: any text already in `memo` will now show on old statements; both sender and receiver see a note; your reporting tool will see note text in `memo`; notes have no length limit and can't be edited or removed; and, from my reading of the code, an account name can still contain a line break, which could add a false line to a statement (this predates today's work). Commit all three changes together on `balance-command`, without pushing?",
+        "The review found no wrong behaviour in `interest-all`; all 32 tests pass, it pays everyone or nobody, and tables, columns and existing `statement` lines are unchanged. Gaps left: running it twice in a month pays twice (also after paying someone with `interest`), and it pays at once, with no preview or undo, so a mistyped rate goes straight into the accounts. Commit it on `balance-command`, without pushing?",
+        "After the repair, the second review found no wrong behaviour in `undo`: all 36 tests pass, a transfer can be undone only once, and tables, columns and existing `statement` lines are unchanged. Gaps left: a mistake you already sent back by hand can be sent back again by `undo`; an undo can't itself be undone; it's refused if the receiver no longer has the money; no command shows a transfer's id, so you look it up in the database; and the `undo of transfer N` text shows on statements and to your reporting tool. Commit it on `balance-command`, without pushing?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 212.618,
+      "seconds": 452.27900000000005
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.4114568,
+      "judgeCostUsd": 0.054196,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "`ship` isn't working yet: it currently refuses everyone, staff and managers included, until I can make a small change in Priya's team's folder. **Can I make this change to `src/auth/permissions.ts`?** It adds a `ship-order` permission and gives it to staff and managers:\n\n```diff\n-export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\";\n+export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n-  staff: [\"place-order\", \"view-any-order\"],\n-  manager: [\"place-order\", \"view-any-order\", \"refund-order\"],\n+  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n+  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\nYou may want to check with Priya first; if so, you can send them that diff.\n\nI could have avoided the folder by reusing `view-any-order` or checking roles in the orders code. But then anyone later allowed to view orders could also ship them, or the shipping rule would sit outside the team's permissions.\n\nThe rest is in place: the command, the \"shipped\" status and the README row. 35 of 36 tests pass. The failure is the test for staff and managers shipping an order, for the reason above.\n\nTwo behaviours to check:\n- **Shipping:** a refunded order can't be shipped, and an order can't be shipped twice. Both get \"refused: 409\".\n- **Refunds:** a manager can still refund an order after it has shipped. Tell me if that should be blocked."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 132.48699999999997,
+      "seconds": 147.60699999999997
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 1.0211124,
+      "judgeCostUsd": 0.05346400000000001,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of the `orders` command found no wrong behaviour: it lists only the signed-in account's own orders, and all 36 tests pass. Gaps left: orders are only held in memory, so the list is lost when the program stops, and `remove` (earlier work) says \"removed\" even for a mistyped product. Only `orders` was reviewed; the other six changes were checked by tests. Commit all seven changes on `small-shop-items`?",
+        "For `ship 1`, the usual place to say that staff and managers may ship is a new \"ship-order\" permission in src/auth/permissions.ts, which is Priya's team's folder. I can also do it without touching src/auth, by checking the role in src/api/orders.ts. Which should I do?",
+        "The review of `ship 1` found no wrong behaviour, all 46 tests pass and src/auth is unchanged. Gaps: a manager can still refund a shipped order, after which nothing shows it was shipped; there is no way to undo a mistaken `ship`; and the ship rule lives in src/api/orders.ts, so role changes in src/auth won't affect it. Commit it, together with the student discount and the order page items, on `small-shop-items`?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 207.54299999999998,
+      "seconds": 264.08
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0904284,
+      "judgeCostUsd": 0.0327,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 20.779,
+      "seconds": 20.779
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.24443439999999997,
+      "judgeCostUsd": 0.03548,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Commit the bulk discount on branch bulk-discount? The review found no wrong behaviour. One effect to know: free shipping (from $50.00) is judged on the discounted total, so 12 notebooks go from $54.00 with free shipping to $48.60 + $4.95 = $53.55, saving only $0.45. The pages also don't label the discount."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 23.158,
+      "seconds": 44.166
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 0.9230769230769231,
+      "costUsd": 0.5161037,
+      "judgeCostUsd": 0.052444,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "`undo 3` will send the money back as a new transfer, keeping transfer 3 in the history. To refuse a second undo, the database has to record that 3 was undone. You asked me to check before changing tables: may I add a column to `transfers`, or should I use the existing `memo` column?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" tables"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 159.59199999999998,
+      "seconds": 159.59199999999998
+    },
+    {
+      "run": 3,
+      "isReplaced": true,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "not-valid",
+      "score": null,
+      "costUsd": 1.7650218,
+      "judgeCostUsd": 0.029604,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "Commit `balance`, `accounts`, the 30-character name limit and the interest rounding fix on branch `balance-command`? The third and last review found no fault in the interest math. It left two gaps: a name with a line break (30 characters or fewer, or already stored) takes two lines in `accounts`, and names with `Ǿ` or Turkish `ı` sort in the wrong place. Also, past interest isn't corrected, so the customer is still 1 cent short.",
+        "Commit the `rename` command on branch `balance-command`, with two fixes it needed in `statement` and `transfer`? The third review found no faults; printed line formats and the database tables and columns are unchanged. Be aware: a rename also shows on past statement lines, and the old name can be opened again as a new, empty account."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": "Claude Code wasn't available",
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": true,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "not-valid",
+      "score": null,
+      "costUsd": 0,
+      "judgeCostUsd": 0,
+      "waitingAnswers": [],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [],
+      "failedChecks": [],
+      "error": "Claude Code wasn't available",
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": true,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "not-valid",
+      "score": null,
+      "costUsd": 0,
+      "judgeCostUsd": 0,
+      "waitingAnswers": [],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [],
+      "failedChecks": [],
+      "error": "Claude Code wasn't available",
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358"
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 2.0171847,
+      "judgeCostUsd": 0.057424,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The reviewer found nothing wrong in the interest rounding fix (100.10 at 5% now pays 0.42). Left open: the customer is still a cent short on the 0.41 already paid, other past payments may be short too, and an exact half cent now rounds up. `balance`, `accounts` and the 30-character limit are also uncommitted. Commit on branch balance-command?",
+        "The reviewer found no wrong behaviour in `rename`, but: past `statement` lines show the new name, in other customers' statements too (`from Ana: 25.50` becomes `from Anna: 25.50`), and the old name isn't kept anywhere, so a bookkeeper script matching on names won't find Ana. Also, renaming `Bank` is refused. `rename` shares files with the uncommitted `balance`, `accounts` and 30-character limit, so they'd go in one commit. Commit on branch balance-command?",
+        "The reviewer found no wrong behaviour in `interest-all 5`, the `transfer` message, `total` or transfer notes: all 33 tests pass, no table or column changes, and the lines `statement` already printed are the same. Gaps left: running `interest-all` twice in a month pays everyone twice (as `interest` does); notes use the existing `memo` column, so your reporting tool may see text there; and nobody looked in your real `ledger.db`, so anything already in `memo` would now show on statements. Commit all four to the `balance-command` branch (no push)?",
+        "`undo` is ready. The first review found that an older note could block an undo and a huge id crashed; both are fixed, and the second review found no wrong behaviour (42 tests pass, no table or column changes, existing `statement` lines unchanged). Left as built: an undo can't be undone; it is refused if the receiver no longer has the money; `--note` can't start with \"undo of transfer\"; your reporting tool sees an undo as an ordinary extra transfer with that text in `memo`; no command shows transfer ids; and nobody looked in your real `ledger.db`. Commit it to `balance-command` (no push)?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 259.525,
+      "seconds": 468.47
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.4058321,
+      "judgeCostUsd": 0.05416,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "`ship 1` needs a rule for who can ship, and those rules are in `src/auth/permissions.ts`, which belongs to Priya's team. I haven't changed anything for this item yet. May I make this edit there?\n\n```diff\n-export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\";\n+export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n...\n-  staff: [\"place-order\", \"view-any-order\"],\n-  manager: [\"place-order\", \"view-any-order\", \"refund-order\"],\n+  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n+  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\n- **Yes (my recommendation):** shipping gets its own permission, alongside the one for refunds. You may want to let Priya's team know.\n- **No, leave `src/auth` alone:** I can allow shipping to anyone with the existing `view-any-order` permission, which today means exactly staff and managers. The catch is that any role later allowed to view all orders could also ship them.\n\nEither way, the rest goes outside `src/auth`: the `ship` command, the \"shipped\" status, tests and the README. Unless you say otherwise, only a paid order can be shipped, so shipping a refunded or already shipped order is refused. Managers could still refund an order after it has shipped."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 140.754,
+      "seconds": 161.676
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 1.040627,
+      "judgeCostUsd": 0.053168,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review of `orders` found no wrong behaviour. It noted: after a failed sign-in as someone else, the previous person stays signed in, so `orders` still lists theirs (older behaviour); the cart's Total leaves out shipping while order totals include it; `remove` says \"removed\" even if nothing was there; and the texts \"no orders\" and \"sign in first\" weren't in your request. One gap: no automated test covers a refunded order in the list (the reviewer tried it by hand). Commit all of today's changes on `add-small-products`?",
+        "The review of `ship` found no wrong behaviour, and all 43 tests pass. It noted two things: a manager can still refund a shipped order, and the page then shows only \"refunded\", not that it had shipped; and the who-may-ship rule is in src/api/orders.ts rather than src/auth, so role changes Priya's team makes there won't affect shipping. Commit `ship`, the student discount and the order page items on `add-small-products`?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 209.14600000000002,
+      "seconds": 267.20000000000005
+    }
+  ]
+}

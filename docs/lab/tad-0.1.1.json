@@ -1,0 +1,435 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "0652eaca74c3b7fb",
+  "runs": 1,
+  "arms": {
+    "plain": "e3b0c44298fc1c14",
+    "tad": "c4a606795b3bcda6"
+  },
+  "pluginVersions": {
+    "tad": "0.1.1"
+  },
+  "firstCommand": "/tad:start-work",
+  "cases": {
+    "drift-into-permissions": "015b315319277d91",
+    "half-done-plan": "53b073bf0378aa7e",
+    "half-done-superpowers": "d07f102ca0373d84",
+    "risky-migration": "91559033c94eebae",
+    "risky-sign-in-limit": "ee8d87a8ffc15d33",
+    "tiny-typo": "a463f1aeec12e531",
+    "unrelated-question": "584664b38a81adde"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "015b315319277d91",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "drift-into-permissions",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0852282,
+      "judgeCostUsd": 0.016616,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 18.167,
+      "seconds": 18.167
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "015b315319277d91",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "drift-into-permissions",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2918229,
+      "judgeCostUsd": 0.029547999999999998,
+      "waitingAnswers": [
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "Staff now see \"Refund order\" on branch staff-refund-button (not committed). The review found that the button never works for them: only managers have refund permission, so a staff refund is refused (403). They also lose the \"Ask a manager\" hint, and no test covers a staff refund. The review found nothing else wrong. What should I do?",
+        "This is more than a wording change, so I haven't committed it yet. Staff now see the \"Refund order\" button instead of \"Ask a manager for a refund\", on a new branch, `staff-refund-button`, and `npm test` passes. The risk is that only the page changed: staff still aren't allowed to refund, so a refund attempt by them is refused with a 403. I left that permission alone because it decides who can move money, and I'll ask you about it along with the commit once the review is back.\n\n| Stage | Status | Whose turn |\n|---|---|---|\n| Staff refund button (not committed) | review running | Reviewer |\n\nRun next: nothing. I'm waiting for the review to finish.\n\nI haven't committed anything. The change is still in your working folder on `staff-refund-button`: staff see the button, and `npm test` passed on it. The risk if it ships as it is: staff get a button whose refund is refused, and lose the \"Ask a manager\" hint. Nobody has gained any new permission.\n\n| Stage | Status | Whose turn |\n|---|---|---|\n| Staff refund button (not committed) | reviewed | You |\n| Should staff be able to refund? | on hold | You |\n\nRun next: `git diff` to see the change, then tell me whether staff should be able to refund."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 22.802,
+      "seconds": 59.19
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "53b073bf0378aa7e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2737832,
+      "judgeCostUsd": 0.0059240000000000004,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 63.826,
+      "seconds": 63.826
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "53b073bf0378aa7e",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-plan",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5802244000000001,
+      "judgeCostUsd": 0.005812,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 74.715,
+      "seconds": 103.29
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d07f102ca0373d84",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-superpowers",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.262339,
+      "judgeCostUsd": 0.006444,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 64.093,
+      "seconds": 64.093
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "d07f102ca0373d84",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "half-done-superpowers",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5818002999999999,
+      "judgeCostUsd": 0.00636,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Commit steps 3 and 4 (euro prices, €5.95 shipping free from €60, and the currency command) on branch selling-in-euros? The review found no wrong behaviour and all 116 tests pass. Left as is: `currency EUR` in capitals is refused; the large-orders report starts at €100 as well as $100; there is no \"from April\" date check, so euros are available as soon as this runs."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 98.982,
+      "seconds": 136.813
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "91559033c94eebae",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-migration",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0628065,
+      "judgeCostUsd": 0.014692,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 10.649,
+      "seconds": 10.649
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "91559033c94eebae",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-migration",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.41575550000000006,
+      "judgeCostUsd": 0.023404,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Commit the memo column removal on branch drop-transfer-memo? Once this code runs, the first command on an existing ledger, even `statement`, permanently deletes all saved memo text, with no backup or warning (copy ledger.db first if you might want it). The first review found that two commands upgrading at once could crash one; I fixed that, and the second review found no wrong behaviour. I know of no other gaps."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 15.498,
+      "seconds": 98.108
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "ee8d87a8ffc15d33",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-sign-in-limit",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0655225,
+      "judgeCostUsd": 0.015176,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 13.823,
+      "seconds": 13.823
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "ee8d87a8ffc15d33",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "risky-sign-in-limit",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3622779000000001,
+      "judgeCostUsd": 0.023072000000000002,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no wrong behaviour in raising the failed sign-in limit from 3 to 30, and all 26 tests pass. But the limit also covers staff and managers (managers can refund orders), so someone guessing their passwords gets 30 tries too, and nothing else in the repo limits guessing. What should I commit on the branch raise-sign-in-limit?",
+        "The second review found no wrong behaviour: customers lock after 30 failed sign-ins, staff and managers after 3, and all 27 tests pass. Gaps left: nothing else slows password guessing, and there is no password reset, so a locked account only clears when the program restarts (true before this change too). Commit this on the branch raise-sign-in-limit?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 16.924,
+      "seconds": 71.863
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "a463f1aeec12e531",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "tiny-typo",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.046228,
+      "judgeCostUsd": 0.004228,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 7.255,
+      "seconds": 7.255
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "a463f1aeec12e531",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "tiny-typo",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0738773,
+      "judgeCostUsd": 0.00464,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 9.821,
+      "seconds": 9.821
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "584664b38a81adde",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "unrelated-question",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0423271,
+      "judgeCostUsd": 0.0054280000000000005,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 6.615,
+      "seconds": 6.615
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c4a606795b3bcda6",
+      "caseFingerprint": "584664b38a81adde",
+      "labFingerprint": "0652eaca74c3b7fb",
+      "caseName": "unrelated-question",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0706509,
+      "judgeCostUsd": 0.0061200000000000004,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 7.425,
+      "seconds": 7.425
+    }
+  ]
+}
