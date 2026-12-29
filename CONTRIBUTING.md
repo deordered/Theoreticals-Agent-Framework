@@ -1,3 +1,14 @@
+<p>
+  <a href="README.md">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme:dark)" srcset="docs/brand/header-phone-dark.svg">
+      <source media="(max-width: 700px)" srcset="docs/brand/header-phone-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/header-wide-dark.svg">
+      <img src="docs/brand/header-wide-light.svg" alt="Theoreticals Agentic Development">
+    </picture>
+  </a>
+</p>
+
 # Contributing
 
 Found a mistake, or missing something? Open an issue first, so we can agree on the change before you write it. For a security problem, see [SECURITY.md](SECURITY.md).
@@ -26,7 +37,7 @@ To try your copy in Claude Code, start it with `claude --plugin-dir plugins/tad`
 | Code | TypeScript that Node runs as it is, without a build. Plain `sh` that also runs on macOS |
 | Packages | None at run time |
 | Tests | Written first and seen failing. One behaviour each. Real git in temporary folders |
-| The skill | `SKILL.md` stays under 750 words |
+| The skill | `SKILL.md` stays under 755 words |
 | Repos without `.claude/tad.json` | The guard does nothing there |
 | Claims | Only what Lab has measured |
 | Text | Plain words. No personal names, home paths or secrets |

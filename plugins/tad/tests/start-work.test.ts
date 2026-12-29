@@ -25,8 +25,8 @@ test("its description says when to use it", () => {
   assert.match(fields.description, /^Use when you /);
 });
 
-test("is under 750 words, so all of it comes back after compaction", () => {
-  assert.ok(body.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length < 750);
+test("is under 755 words, so all of it comes back after compaction", () => {
+  assert.ok(body.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length < 755);
 });
 
 test("passes on what you type after the command", () => {

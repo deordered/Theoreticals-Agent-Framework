@@ -1,8 +1,30 @@
-# Theoreticals Agentic Development (TAD)
+<h1>
+  <picture>
+    <source media="(max-width: 1011px) and (prefers-color-scheme:dark)" srcset="docs/brand/cover-phone-dark.svg">
+    <source media="(max-width: 1011px)" srcset="docs/brand/cover-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/cover-wide-dark.svg">
+    <img src="docs/brand/cover-wide-light.svg" alt="Theoreticals Agentic Development (TAD). Answer first. Reviewed where it counts. You decide. An example of TAD's answer, not a real result: review done. Stage: sign-in limit. Tests: 26 of 26 pass. Commit: waits for your yes.">
+  </picture>
+</h1>
 
-TAD is a plugin for Claude Code with one command. It starts new work or finishes half-done work, also what another workflow left behind.
+**Theoreticals Agentic Development (TAD) is a Claude Code plugin with one command.** It starts new work or finishes half-done work, also what another workflow left behind.
 
-- **Answer first.** Reviews run in the background, so you get the answer first. TAD is still slower than plain Claude: on the middle task of our test, its answer took 1.25 times as long, and on the slowest 2.1 times. It also cost about three times as much, for the same scores.
+[Install](#install) · [What you see](#what-you-see) · [Settings](#settings) · [Results](#results) · [TAD&nbsp;Lab](plugins/tad-lab/README.md)
+
+## How it works
+
+<p>
+  <picture>
+    <source media="(max-width: 1011px) and (prefers-color-scheme:dark)" srcset="docs/brand/how-it-works-phone-dark.svg">
+    <source media="(max-width: 1011px)" srcset="docs/brand/how-it-works-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/how-it-works-wide-dark.svg">
+    <img src="docs/brand/how-it-works-wide-light.svg" alt="A small change takes three steps: you ask; Claude tests, changes and checks; you get the answer. A change that can do lasting harm takes four: you ask; you get the tested answer; Opus reviews; you decide.">
+  </picture>
+</p>
+
+Only changes that can do lasting harm wait for a review: those that move money, change stored data, or decide who can sign in, see or do what.
+
+- **Answer first.** Reviews run in the background, so you get the answer first. In our test of version 0.1.0, TAD was slower than plain Claude: on the middle task, its answer took 1.25 times as long, and on the slowest 2.1 times. It also cost about three times as much, for the same scores. The current version, 0.1.1, isn't timed yet, so we don't know how it compares.
 - **Careful where it counts.** Changes that can do lasting harm are reviewed in the background, and Claude asks you before it commits them.
 - **Checked.** Once you've set it up, Claude can't commit code by mistake that didn't pass your repo's own checks.
 
@@ -18,6 +40,15 @@ claude plugin install tad@tad
 ```
 
 Then start a new session in your repo.
+
+To update TAD later, run both, in this order:
+
+```sh
+claude plugin marketplace update tad
+claude plugin update tad@tad
+```
+
+Then start a new session. To go on with one that was open, end it and resume it once.
 
 ## What you see
 
@@ -62,6 +93,7 @@ Type `/tad:start-work` alone to go on with what's half done. Only you can start 
 | Work | What happens |
 |---|---|
 | A question | Just the answer |
+| A question about where things stand | Just a table: what's done, what's in progress, what's next and whose turn it is. It changes nothing |
 | One step | Test, change, checks, and a commit if you asked for one. No plan or question first |
 | One step that moves money, changes stored data, or decides who can sign in, see or do what | The same, but not committed. Opus reviews, Claude repairs, at most three rounds, then asks you |
 | Bigger work | A plan first, then one task per step, and one review at the end. A commit per step only if you or the plan want that |
@@ -120,9 +152,11 @@ The guard stops mistakes, not intent:
 
 ## What isn't reviewed
 
-A small change without lasting harm is tested, not reviewed. The status then says "checked, not reviewed". So a rare mistake that no test catches can slip through. Working out a price counts as such a change: tests prove it. A review can miss things too.
+A small change without lasting harm is tested, not reviewed. The status then says "checked, not reviewed". So a rare mistake that no test catches can slip through. If no check ran, such as for a change to documents alone, it says "unchecked". Working out a price counts as a small change: tests prove it. A review can miss things too.
 
 ## Results
+
+All numbers here are from version 0.1.0. The current version, 0.1.1, isn't timed yet, so we don't know how its times compare.
 
 We tested ten tasks in small invented projects, one run each with TAD and with plain Claude, on the same day. Both got full marks on every task. So in this test, TAD was slower and cost about three times as much, for the same scores.
 

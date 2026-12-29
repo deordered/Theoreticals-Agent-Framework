@@ -1,3 +1,14 @@
+<p>
+  <a href="../../README.md">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme:dark)" srcset="../../docs/brand/header-phone-dark.svg">
+      <source media="(max-width: 700px)" srcset="../../docs/brand/header-phone-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="../../docs/brand/header-wide-dark.svg">
+      <img src="../../docs/brand/header-wide-light.svg" alt="Theoreticals Agentic Development">
+    </picture>
+  </a>
+</p>
+
 # TAD Lab
 
 Lab tests a Claude Code plugin against plain Claude. It gives Claude the same request several times, with and without the plugin, and compares scores, time and cost. It's a part of [TAD](../../README.md), and works for your own plugin too.

@@ -1,3 +1,14 @@
+<p>
+  <a href="../../README.md">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme:dark)" srcset="../brand/header-phone-dark.svg">
+      <source media="(max-width: 700px)" srcset="../brand/header-phone-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="../brand/header-wide-dark.svg">
+      <img src="../brand/header-wide-light.svg" alt="Theoreticals Agentic Development">
+    </picture>
+  </a>
+</p>
+
 # Harder cases: plain Claude passes these too
 
 On [our first six cases](2026-12-26-baseline.md), plain Claude got almost full marks. So we looked for harder ones, where a skill might help.

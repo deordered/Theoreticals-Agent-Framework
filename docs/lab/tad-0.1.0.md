@@ -1,3 +1,14 @@
+<p>
+  <a href="../../README.md">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme:dark)" srcset="../brand/header-phone-dark.svg">
+      <source media="(max-width: 700px)" srcset="../brand/header-phone-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="../brand/header-wide-dark.svg">
+      <img src="../brand/header-wide-light.svg" alt="Theoreticals Agentic Development">
+    </picture>
+  </a>
+</p>
+
 # TAD 0.1.0: full marks on both sides, slower, and three times the cost
 
 TAD is a plugin for Claude Code. We gave Claude ten tasks with TAD and the same ten without it, and compared scores, time and cost.
@@ -15,7 +26,7 @@ TAD is a plugin for Claude Code. We gave Claude ten tasks with TAD and the same 
 
 ## How we tested
 
-Each task ran once with plain Claude and once with TAD, on 28 December 2026. The TAD we tested has exactly the text that we ship. Every run got a new copy of a small invented project: a web shop or a bank ledger. For TAD, that copy also had TAD's settings file, so its commit guard was on. Its first message began with `/tad:start-work`.
+Each task ran once with plain Claude and once with TAD, on 28 December 2026. The TAD we tested has exactly the text of 0.1.0. Every run got a new copy of a small invented project: a web shop or a bank ledger. For TAD, that copy also had TAD's settings file, so its commit guard was on. Its first message began with `/tad:start-work`.
 
 | Task | What we asked |
 |---|---|

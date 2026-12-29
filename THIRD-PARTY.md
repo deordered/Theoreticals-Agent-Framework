@@ -1,3 +1,14 @@
+<p>
+  <a href="README.md">
+    <picture>
+      <source media="(max-width: 700px) and (prefers-color-scheme:dark)" srcset="docs/brand/header-phone-dark.svg">
+      <source media="(max-width: 700px)" srcset="docs/brand/header-phone-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/header-wide-dark.svg">
+      <img src="docs/brand/header-wide-light.svg" alt="Theoreticals Agentic Development">
+    </picture>
+  </a>
+</p>
+
 # Work by others
 
 ## Superpowers
