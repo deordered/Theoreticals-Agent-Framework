@@ -136,6 +136,8 @@ We read the record of every run.
 | A new branch for the change | In 2 of 9 | In all 9 |
 | A new test for the change | In some | In each code change |
 
+Lab switches Claude Code's task list on for both sides. With this model, you only have it if you [switch it on yourself](../../README.md#install).
+
 ### What the reviews changed
 
 Of the 17 reviews, 12 changed nothing. The other five did:

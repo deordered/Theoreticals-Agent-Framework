@@ -39,6 +39,16 @@ claude plugin marketplace add deordered/Theoreticals-Agent-Framework
 claude plugin install tad@tad
 ```
 
+**Switch on the task list.** TAD shows its progress in Claude Code's own task list. With newer models, such as Sonnet 5.6, [that list is usually off](https://code.claude.com/docs/en/tools-reference#task-tool-availability) until you switch it on. If you have no `~/.claude/settings.json` yet, create it with this:
+
+```json
+{ "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }
+```
+
+If the file already has settings, add only the `"env": { … }` part inside its outer braces, with a comma between it and its neighbours. If it already has an `"env"`, add only `"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"` inside that.
+
+For one repo only, use that repo's `.claude/settings.local.json` and keep that file out of git. In `.claude/settings.json`, it applies to everyone who works in the repo. We haven't tested TAD without the list.
+
 Then start a new session in your repo.
 
 To update TAD later, run both, in this order:
@@ -106,7 +116,7 @@ For bigger work, TAD writes one plan file in `docs/plans/`, and no separate spec
 - No file can approve pushing, deploying, deleting or work outside the repo. Only you can.
 - Claude stays within the limits you set, and names another way only afterwards.
 - Sonnet builds planned work, unless you say Opus. Without Opus, your strongest model reviews.
-- TAD keeps Claude Code's own task list up to date while it works.
+- TAD keeps Claude Code's own task list up to date while it works, once you've [switched it on](#install).
 
 ## Finishing another workflow's work
 
