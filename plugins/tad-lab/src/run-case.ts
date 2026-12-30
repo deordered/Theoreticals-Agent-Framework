@@ -68,6 +68,8 @@ type RunOptions = {
   claudeCommand: string;
   /** The version that the run has to be on. */
   claudeCodeVersion: string;
+  /** The tools that the run isn't offered. */
+  without?: string[] | undefined;
   timeoutMs?: number;
   /** A file to save every event in, so a result can be looked into later. */
   transcript?: string;
@@ -97,9 +99,10 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
   try {
     await inTemporaryFolder(async (folder) => {
       const { model, claudeCommand } = options;
-      const { timeoutMs = TIMEOUT_MS } = options;
+      const { timeoutMs = TIMEOUT_MS, without = [] } = options;
+      const tools = TOOLS.filter((name) => !without.includes(name));
       const start = { ...labCase, ...findTadSettings(labCase, arm.name) };
-      const setup = await setUpRun(folder, start, arm);
+      const setup = await setUpRun(folder, start, arm, tools);
       const { repo, firstCommit, args, variables, pluginDirectories } = setup;
       const user = createUser(labCase, claudeCommand);
       const claude = await runClaude({
@@ -117,7 +120,7 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
       const ownArm = { ...arm, pluginDirectories };
       const init = findStart(events);
       const times = claude.finalResult ? readTimes(events, claude.finalResult) : {};
-      const setupProblem = findSetupProblem(events, TOOLS, ownArm, options.claudeCodeVersion);
+      const setupProblem = findSetupProblem(events, tools, ownArm, options.claudeCodeVersion);
       record = {
         ...record,
         costUsd,

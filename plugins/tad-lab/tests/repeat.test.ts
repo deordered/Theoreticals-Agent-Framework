@@ -9,7 +9,7 @@ import { copySuite } from "../src/suite-copy.ts";
 import { createCases, createPlugin } from "./temporary-cases.ts";
 import { PROJECTS_DIRECTORY, temporaryDirectory } from "./temporary-project.ts";
 
-const suite = { runs: 1, model: "claude-test-1", claudeCodeVersion: "2.1.358" };
+const suite = { runs: 1, model: "claude-test-1", claudeCodeVersion: "2.1.358", without: [] };
 
 test("a case's fingerprint covers its own project, and not the others", (context) => {
   const directory = temporaryDirectory(context);

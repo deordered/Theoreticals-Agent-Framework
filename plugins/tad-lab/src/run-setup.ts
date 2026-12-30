@@ -40,6 +40,9 @@ export const TOOLS = [
   "Write",
 ];
 
+/** The tools of the task list, which Claude Code offers to some models only when it's asked to. */
+const TASK_LIST_TOOLS = ["TaskCreate", "TaskGet", "TaskList", "TaskUpdate"];
+
 const REPO_SETTINGS = {
   sandbox: {
     enabled: true,
@@ -73,6 +76,7 @@ export async function setUpRun(
   folder: string,
   labCase: LabCase & StartingRepo,
   arm: Arm,
+  tools: string[],
 ): Promise<RunSetup> {
   // Named after the project, as a real repo would be.
   const repo = join(folder, labCase.project);
@@ -114,7 +118,7 @@ export async function setUpRun(
       ...["--setting-sources", "project", "--strict-mcp-config"],
       ...["--mcp-config", writeJson("mcp.json", { mcpServers: { lab: host } })],
       ...["--settings", writeJson("settings.json", limitReads(labCase, plugins, folders))],
-      ...["--permission-prompt-tool", "mcp__lab__decide", "--tools", TOOLS.join(",")],
+      ...["--permission-prompt-tool", "mcp__lab__decide", "--tools", tools.join(",")],
       ...["--output-format", "stream-json", "--verbose", "--max-turns", String(labCase.maxTurns)],
       "--no-session-persistence",
       // Only an added folder can be read with the file tools, and skills refer to their files.
@@ -125,7 +129,9 @@ export async function setUpRun(
       CLAUDE_CODE_TMPDIR: join(folder, "tmp"),
       // Plugins store things in here. It's your own Claude folder otherwise, for all runs together.
       CLAUDE_CODE_PLUGIN_CACHE_DIR: storage,
-      CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
+      ...(tools.some((name) => TASK_LIST_TOOLS.includes(name)) && {
+        CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
+      }),
       CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
     },
   };

@@ -1,21 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  closeSync,
-  fstatSync,
-  mkdtempSync,
-  openSync,
-  readFileSync,
-  readSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { stripVTControlCharacters } from "node:util";
 import { combine, type FileVersions, readCodeVersion, readFileVersions } from "./code-version.ts";
 import { runGit } from "./git.ts";
+import { runCommand } from "./run-command.ts";
 import type { Settings } from "./settings.ts";
 
 export type CheckResult = {
@@ -24,10 +12,6 @@ export type CheckResult = {
   /** The files that changed while the checks ran, so it isn't known which files passed. */
   changedFiles: string[];
 };
-
-/** How much of a failing check's output is shown, in bytes. The end mostly says what failed. */
-const START_LENGTH = 2000;
-const END_LENGTH = 8000;
 
 /**
  * Runs the checks in order in the repo's top folder until one fails. When all pass and no file
@@ -61,50 +45,13 @@ export function hasPassed(root: string, settings: Settings): boolean {
 
 /** Returns what went wrong, or null when the check passed. */
 function runCheck(root: string, check: string, print: (text: string) => void): string | null {
-  const output = openOutput();
-  try {
-    const startedAt = performance.now();
-    // Both kinds of output go to one file, so they stay in order and can have any length.
-    const { error, status, signal } = spawnSync("sh", ["-c", check], {
-      cwd: root,
-      stdio: ["ignore", output, output],
-    });
-    if (error) throw new Error(`can't start sh: ${error.message}`);
-    const seconds = `${((performance.now() - startedAt) / 1000).toFixed(1)} s`;
-    if (status === 0) {
-      print(`Passed in ${seconds}`);
-      return null;
-    }
-    print(readOutput(output));
-    const problem = signal === null ? `Failed with exit code ${status}` : `Stopped by ${signal}`;
-    return `${problem} after ${seconds}`;
-  } finally {
-    closeSync(output);
+  const { problem, seconds, output } = runCommand("sh", ["-c", check], root);
+  if (problem === null) {
+    print(`Passed in ${seconds}`);
+    return null;
   }
-}
-
-/** A file without a name, which is gone as soon as it's closed, whatever happens. */
-function openOutput(): number {
-  const folder = mkdtempSync(join(tmpdir(), "tad-"));
-  try {
-    return openSync(join(folder, "output"), "w+");
-  } finally {
-    rmSync(folder, { recursive: true });
-  }
-}
-
-function readOutput(file: number): string {
-  const { size } = fstatSync(file);
-  const read = (position: number, length: number) => {
-    const buffer = Buffer.alloc(length);
-    return buffer.toString("utf8", 0, readSync(file, buffer, 0, length, position));
-  };
-  const leftOut = size - START_LENGTH - END_LENGTH;
-  const text =
-    leftOut > 0
-      ? `${read(0, START_LENGTH)}\n[${leftOut} characters left out. Run the check itself to see them]\n${read(size - END_LENGTH, END_LENGTH)}`
-      : read(0, size);
-  return stripVTControlCharacters(text).trimEnd();
+  print(output);
+  return `${problem} after ${seconds}`;
 }
 
 function compare(before: FileVersions, after: FileVersions): string[] {

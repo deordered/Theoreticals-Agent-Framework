@@ -11,6 +11,19 @@
 
 # Changes
 
+## 0.1.2, 30 December 2026
+
+In our test, this version misses both of our speed limits. On the middle task, its answer took 1.51 times as long as plain Claude's, and it cost almost twice as much. [All results](docs/lab/tad-0.1.2.md).
+
+- A change that can do lasting harm is now reviewed once you want to commit it, deploy it or use it on real data. Several such changes share one review. Until then, the status says "checked, not reviewed", and Claude names the risk. Bigger work still gets its review at the end.
+- TAD now works without Claude Code's task list and without dialogs. It says in its answer which step it's at, and asks its questions in plain text.
+- The task list holds only the steps of bigger work, several changes asked for at once, and what waits for a review or your answer. A single small change no longer gets a task.
+- The new `tad fails <command>` checks that a new test fails before the change.
+- Working out a price or discount needs tests, not a review. 0.1.1 said so too, but sometimes had one reviewed anyway.
+- TAD's rules now come before the state of your repo. So they fit in what Claude Code keeps when it shortens a long session.
+- The README says [where we tried TAD](README.md#where-it-runs).
+- The repo is now called `deordered/Theoreticals-Agentic-Development`. The old address leads there.
+
 ## 0.1.1, 29 December 2026
 
 In our test, this version misses both of our speed limits. On the middle task, its answer took 1.33 times as long as plain Claude's, and it cost about three times as much. [All results](docs/lab/tad-0.1.1.md).

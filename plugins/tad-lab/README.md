@@ -24,8 +24,8 @@ Each run gets a new copy of a small project. The commands Claude runs can't read
 - A clone of this repo:
 
 ```sh
-git clone https://github.com/deordered/Theoreticals-Agent-Framework.git
-cd Theoreticals-Agent-Framework
+git clone https://github.com/deordered/Theoreticals-Agentic-Development.git
+cd Theoreticals-Agentic-Development
 ```
 
 What Lab can't test yet:
@@ -98,6 +98,8 @@ node plugins/tad-lab/bin/tad-lab verdict my-plugin.json
 ```
 
 When your plugin has a command that you type first, such as `/my-plugin:start`, add `--first-command "/my-plugin:start"`. Lab types it in front of each case's first message, for that plugin only.
+
+To see how your plugin does where Claude Code lacks some tools, add `--without` with their names, such as `--without TaskCreate,TaskGet,TaskList,TaskUpdate` for a Claude without a task list. Lab leaves them out with and without your plugin, so the comparison stays fair. It keeps your choice in the results file, and the verdict names the tools. `--continue` uses the same choice again. For another choice, start over with another `--out`.
 
 ## 4. Read the result
 

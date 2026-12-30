@@ -12,9 +12,12 @@ export type Suite = {
   runs: number;
   model: string;
   claudeCodeVersion: string;
+  /** The tools that no run is offered. */
+  without: string[];
 };
 
-export function startResults({ cases, arms, runs, model, claudeCodeVersion }: Suite): Results {
+export function startResults(suite: Suite): Results {
+  const { cases, arms, runs, model, claudeCodeVersion, without } = suite;
   const firstCommand = arms.find((arm) => arm.firstCommand !== undefined)?.firstCommand;
   return {
     model,
@@ -29,6 +32,7 @@ export function startResults({ cases, arms, runs, model, claudeCodeVersion }: Su
       arms.flatMap(({ name, version }) => (version === undefined ? [] : [[name, version]])),
     ),
     ...(firstCommand !== undefined && { firstCommand }),
+    ...(without.length > 0 && { without }),
     cases: Object.fromEntries(cases.map((labCase) => [labCase.name, fingerprintCase(labCase)])),
     partial: true,
     records: [],

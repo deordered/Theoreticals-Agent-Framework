@@ -1,8 +1,10 @@
 import type { StreamEvent } from "./claude.ts";
 import type { Arm } from "./run-case.ts";
 
-/** Agent is reported by its old name, and nothing can take EndConversation away. */
-const OTHER_TOOL_NAMES = ["Task", "EndConversation"];
+/** Claude Code reports the tool Agent by this old name. */
+const OLD_AGENT_NAME = "Task";
+/** Nothing can take this tool away. */
+const FIXED_TOOL = "EndConversation";
 
 export type SetupProblem = {
   reason: string;
@@ -49,11 +51,13 @@ export function findSetupProblem(
     );
   }
   const offered = start.tools ?? [];
-  const missing = tools.filter((name) => !offered.includes(name === "Agent" ? "Task" : name));
+  const missing = tools.filter(
+    (name) => !offered.includes(name === "Agent" ? OLD_AGENT_NAME : name),
+  );
   if (missing.length > 0) {
     return passing(`claude wasn't offered all the tools it needs, missing: ${list(missing)}`);
   }
-  const expected = [...tools, ...OTHER_TOOL_NAMES];
+  const expected = [...tools, ...(tools.includes("Agent") ? [OLD_AGENT_NAME] : []), FIXED_TOOL];
   const extra = offered.filter(
     (name) => !expected.includes(name) && !name.startsWith("mcp__lab__"),
   );

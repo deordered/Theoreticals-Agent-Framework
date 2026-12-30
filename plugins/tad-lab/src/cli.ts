@@ -20,6 +20,7 @@ import { repeatRuns, startResults } from "./repeat.ts";
 import { currentRecords, decideResults, listMissing, type Results } from "./results.ts";
 import { claimResults, loadResults } from "./results-file.ts";
 import type { Arm } from "./run-case.ts";
+import { TOOLS } from "./run-setup.ts";
 import { runSuite } from "./run-suite.ts";
 import { copySuite } from "./suite-copy.ts";
 import { inTemporaryFolder } from "./temporary-folder.ts";
@@ -28,7 +29,7 @@ const DEFAULT_MODEL = "claude-sonnet-5-6";
 const USAGE = `Usage:
   tad-lab run <cases folder> --out <file> [--plugin <folder>]... [--arms plain,name]
       [--cases name,name] [--runs 5] [--model ${DEFAULT_MODEL}] [--limit 25] [--approved]
-      [--first-command "/name:command"]
+      [--first-command "/name:command"] [--without Tool,Tool]
   tad-lab run <cases folder> --out <file> [--plugin <folder>]... --continue | --again <case>
   tad-lab verdict <file>
   tad-lab calibrate <cases folder> [--limit 25] [--approved]
@@ -38,9 +39,10 @@ arm with its own name, next to plain, which is Claude without a plugin. The limi
 at list price.
 --first-command is typed in front of each case's first message, as a user would. It's a command of
 one of the plugins, and only that plugin's arm gets it.
+--without leaves tools of Claude Code out, in every arm.
 --continue adds the runs that are missing or have no score to a file of results. --again makes
-every run of one case again. Both take the cases, arms, runs, model and first command from the file,
-and need each --plugin again. Only one Lab can work on a file at a time.`;
+every run of one case again. Both take the cases, arms, runs, model, first command and left-out
+tools from the file, and need each --plugin again. Only one Lab can work on a file at a time.`;
 
 const EXIT_FAILED = 1;
 const EXIT_NEEDS_APPROVAL = 2;
@@ -86,6 +88,7 @@ async function run(args: string[]): Promise<number> {
       continue: { type: "boolean", default: false },
       again: { type: "string" },
       "first-command": { type: "string" },
+      without: { type: "string" },
     },
   });
   const directory = readOnlyArgument(positionals);
@@ -102,6 +105,7 @@ async function run(args: string[]): Promise<number> {
     runs: runCount = earlier ? String(earlier.runs) : "5",
     model = earlier?.model ?? DEFAULT_MODEL,
     "first-command": firstCommand = earlier?.firstCommand,
+    without: toolNames = earlier?.without?.join(),
   } = values;
   if (!/^claude-[a-z]+-\d/.test(model)) {
     throw new Error(`--model needs a full id such as ${DEFAULT_MODEL}, not "${model}"`);
@@ -109,6 +113,7 @@ async function run(args: string[]): Promise<number> {
   const runs = readNumber("--runs", runCount);
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs needs a whole number above 0");
   const limitUsd = readNumber("--limit", values.limit);
+  const without = readTools(toolNames);
   const originalCases = readCases(directory, caseNames);
   const originalArms = addFirstCommand(readArms(armNames, values.plugin), firstCommand);
 
@@ -117,9 +122,10 @@ async function run(args: string[]): Promise<number> {
     for (const { plugin, names } of leftOut) {
       console.log(`Left out of ${plugin}: ${names.join(" and ")}`);
     }
+    tellLeftOutTools(without);
     const claudeCommand = findClaude();
     const claudeCodeVersion = await readClaudeVersion(claudeCommand);
-    const suite = { cases, arms, runs, model, claudeCodeVersion };
+    const suite = { cases, arms, runs, model, claudeCodeVersion, without };
     const results = earlier ? repeatRuns(earlier, suite, again) : startResults(suite);
     const { length: count } = listMissing(results);
     const estimateUsd = estimateResultsCostUsd(results, cases);
@@ -137,17 +143,19 @@ async function run(args: string[]): Promise<number> {
   });
 }
 
-type FixedOption = "cases" | "arms" | "runs" | "first-command";
+type FixedOption = "cases" | "arms" | "runs" | "first-command" | "without";
 type RepeatOptions = Partial<Record<FixedOption | "again", string>> & { continue: boolean };
 
 /** The file to add runs to, which fixes most of the other options. */
 function readEarlier(out: string, options: RepeatOptions): Results {
-  const { cases, arms, runs, again, "first-command": firstCommand } = options;
+  const { cases, arms, runs, again, "first-command": firstCommand, without } = options;
   if (options.continue && again !== undefined) {
     throw new Error("use --continue or --again <case>, not both");
   }
-  if ([cases, arms, runs, firstCommand].some((value) => value !== undefined)) {
-    throw new Error("adding to a file takes its cases, arms, runs and first command from the file");
+  if ([cases, arms, runs, firstCommand, without].some((value) => value !== undefined)) {
+    throw new Error(
+      "adding to a file takes its cases, arms, runs, first command and left-out tools from the file",
+    );
   }
   const earlier = loadResults(out);
   if (again !== undefined && !Object.keys(earlier.cases).includes(again)) {
@@ -165,6 +173,17 @@ function estimateResultsCostUsd(results: Results, cases: LabCase[]): number {
     (sum, { caseName }) => sum + (costOfCase.get(caseName) ?? Number.NaN),
     0,
   );
+}
+
+/** The tools to leave out, each once and in Lab's own order. */
+function readTools(names: string | undefined): string[] {
+  const unwanted = names?.split(",") ?? [];
+  const unknown = unwanted.filter((name) => !TOOLS.includes(name));
+  if (unknown.length > 0) {
+    const list = unknown.map((name) => `"${name}"`).join(" or ");
+    throw new Error(`--without can't leave out ${list}. Lab offers ${TOOLS.join(", ")}`);
+  }
+  return TOOLS.filter((name) => unwanted.includes(name));
 }
 
 /** The named cases, or all of them. */
@@ -224,6 +243,7 @@ function tellVerdict(args: string[]): number {
   const { positionals } = parseArgs({ args, allowPositionals: true });
   const file = readOnlyArgument(positionals);
   const results = loadResults(file);
+  tellLeftOutTools(results.without);
   for (const { arm, verdict, slowness } of decideResults(results)) {
     const { keep, reason, harm } = verdict;
     console.log(`${arm}: ${harm.length === 0 ? "no harm found" : `harm, ${harm.join("; ")}`}`);
@@ -232,6 +252,10 @@ function tellVerdict(args: string[]): number {
   }
   console.log(`Repeated runs: ${results.records.length - currentRecords(results).length}`);
   return 0;
+}
+
+function tellLeftOutTools(without: string[] = []): void {
+  if (without.length > 0) console.log(`Left out of every run: ${without.join(", ")}`);
 }
 
 function describeSpeed(slowness: string[] | null): string {

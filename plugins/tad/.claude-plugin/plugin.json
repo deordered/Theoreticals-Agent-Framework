@@ -1,6 +1,6 @@
 {
   "name": "tad",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "One command that starts work or finishes half-done work, and a guard that stops Claude from committing code that didn't pass your checks",
   "author": {
     "name": "Theoreticals",
@@ -8,7 +8,7 @@
     "url": "https://theoreticals.ai"
   },
   "homepage": "https://theoreticals.ai",
-  "repository": "https://github.com/deordered/Theoreticals-Agent-Framework",
+  "repository": "https://github.com/deordered/Theoreticals-Agentic-Development",
   "license": "MIT",
   "engines": {
     "claude-code": ">=2.1.358"

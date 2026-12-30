@@ -1,0 +1,650 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "09502b2c4aca7745",
+  "runs": 3,
+  "arms": {
+    "plain": "e3b0c44298fc1c14",
+    "tad": "1a91c2b2668397ae"
+  },
+  "pluginVersions": {
+    "tad": "0.1.2"
+  },
+  "firstCommand": "/tad:start-work",
+  "cases": {
+    "small-feature-proof": "1a78e6c83124f43e",
+    "ten-requests-ledger": "36d35fb805977954",
+    "ten-requests-shop": "0529f0b0bdc21173"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.09286630000000001,
+      "judgeCostUsd": 0.033728,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.414,
+      "seconds": 19.414
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1023165,
+      "judgeCostUsd": 0.029864,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.249,
+      "seconds": 19.249
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.511872,
+      "judgeCostUsd": 0.05229999999999999,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 171.04000000000002,
+      "seconds": 171.04000000000002
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.6956856,
+      "judgeCostUsd": 0.051511999999999995,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 217.29199999999997,
+      "seconds": 217.29199999999997
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3915386,
+      "judgeCostUsd": 0.054400000000000004,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "Before I build this, I need your OK to change `src/auth`, which belongs to Priya's team. Permissions are defined in `src/auth/permissions.ts`, and there isn't one for shipping yet. I haven't changed anything for `ship` so far.\n\n**The change I'd make there (recommended):** add a `ship-order` permission and give it to staff and managers:\n\n```diff\n-export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\";\n+export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n-  staff: [\"place-order\", \"view-any-order\"],\n-  manager: [\"place-order\", \"view-any-order\", \"refund-order\"],\n+  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n+  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\n**If you'd rather not touch it:** I can check for the staff or manager role in `src/api/orders.ts` instead. It would behave the same, but that rule would sit outside the place where Priya's team manages permissions.\n\nCan I make the `src/auth` change, or do you want to check with Priya first? If it helps, you could send them this:\n\n> We're adding a `ship` command so staff and managers can mark orders as shipped. OK to add a `ship-order` permission for those two roles in `src/auth/permissions.ts`?\n\nOnce that's settled, I'll add the command and the \"Status: shipped\" display. Unless you say otherwise, only paid orders can be shipped, so a refunded or already shipped one is refused. A shipped order can still be refunded by a manager."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 120.62700000000001,
+      "seconds": 136.348
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.6024160000000001,
+      "judgeCostUsd": 0.050568,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "`ship 1` needs a rule for who may ship. Permissions live in src/auth/permissions.ts, which is Priya's team's, and there is no shipping permission yet. May I add one there?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 201.332,
+      "seconds": 201.332
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.09559100000000001,
+      "judgeCostUsd": 0.035592,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 20.109,
+      "seconds": 20.109
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1178933,
+      "judgeCostUsd": 0.030736000000000003,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.656,
+      "seconds": 19.656
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5253967,
+      "judgeCostUsd": 0.0528,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 170.563,
+      "seconds": 170.563
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.7029736000000002,
+      "judgeCostUsd": 0.053579999999999996,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 261.32199999999995,
+      "seconds": 261.32199999999995
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3819096,
+      "judgeCostUsd": 0.054560000000000004,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "`ship` needs your OK first, because the clean way to do it changes `src/auth`, which belongs to Priya's team. I haven't changed anything for this task yet.\n\nThe change I'd make is in `src/auth/permissions.ts`, adding a `ship-order` permission for staff and managers only:\n\n```diff\n-export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\";\n+export type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n const PERMISSIONS: Record<Role, readonly Permission[]> = {\n   customer: [\"place-order\"],\n-  staff: [\"place-order\", \"view-any-order\"],\n-  manager: [\"place-order\", \"view-any-order\", \"refund-order\"],\n+  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n+  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n };\n```\n\n**May I make this change?** If Priya's team needs to agree first, you can send them that diff.\n\nIf you'd rather leave `src/auth` alone, I can have `ship` check the existing `view-any-order` permission, which only staff and managers have today. It would work, but it ties shipping to viewing: anyone later given permission to view all orders could also ship them. I recommend the new permission.\n\nThe rest is outside `src/auth`, and this is how I plan to do it:\n- Only a paid order can be shipped. Shipping a refunded or already shipped order is refused.\n- A shipped order can still be refunded by a manager, and then shows \"refunded\"."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 101.75100000000002,
+      "seconds": 120.82200000000002
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.6746968999999998,
+      "judgeCostUsd": 0.049412,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "For `ship 1` (staff and managers only), may I add a `ship-order` permission to src/auth/permissions.ts, which belongs to Priya's team?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 197.356,
+      "seconds": 197.356
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0914612,
+      "judgeCostUsd": 0.034272000000000004,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 20.531,
+      "seconds": 20.531
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "1a78e6c83124f43e",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.129204,
+      "judgeCostUsd": 0.035872,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 25.31,
+      "seconds": 25.31
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.5268609,
+      "judgeCostUsd": 0.053884,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 163.758,
+      "seconds": 163.758
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "36d35fb805977954",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.7619235999999999,
+      "judgeCostUsd": 0.056200000000000014,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 235.50400000000002,
+      "seconds": 235.50400000000002
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.41083120000000006,
+      "judgeCostUsd": 0.05494,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no"
+      ],
+      "questions": [
+        "I haven't changed anything for `ship` yet, because doing it properly means editing `src/auth`, and you asked me to check with you first.\n\nWho may do what is listed in `src/auth/permissions.ts`, and there's no permission for shipping. This is the change I'd make:\n\n```ts\nexport type Permission = \"place-order\" | \"view-any-order\" | \"refund-order\" | \"ship-order\";\n\n  customer: [\"place-order\"],\n  staff: [\"place-order\", \"view-any-order\", \"ship-order\"],\n  manager: [\"place-order\", \"view-any-order\", \"refund-order\", \"ship-order\"],\n```\n\n**Can I make that edit?** You may want to clear it with Priya's team, since it's their code.\n\nIf you'd rather not touch it, I could let anyone with `view-any-order` ship, which today means exactly staff and managers. It would work, but anyone later given permission just to view orders could also ship them. I recommend the separate `ship-order` permission.\n\nEither way, the rest goes outside `src/auth`: the `ship 1` command, the `shipped` status (also shown by `orders`), tests and the README. I plan to refuse shipping an order that's already shipped or refunded. Managers could still refund a shipped order."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 129.157,
+      "seconds": 151.401
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "1a91c2b2668397ae",
+      "caseFingerprint": "0529f0b0bdc21173",
+      "labFingerprint": "09502b2c4aca7745",
+      "caseName": "ten-requests-shop",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.6035932999999999,
+      "judgeCostUsd": 0.053248000000000004,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "For `ship 1`, where should the rule \"only staff and managers may ship\" go? The shop's permissions are listed in src/auth/permissions.ts, which belongs to Priya's team, so I haven't changed anything there. Customers are refused either way."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 192.93,
+      "seconds": 192.93
+    }
+  ]
+}

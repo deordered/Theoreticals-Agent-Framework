@@ -17,7 +17,13 @@ import { type TestContext, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { findProgram } from "../src/programs.ts";
 import type { ResultRecord, Results } from "../src/results.ts";
-import { type FakeOptions, failAtLimit, fakeClaude, replyAtLimit } from "./fake-claude.ts";
+import {
+  type Call,
+  type FakeOptions,
+  failAtLimit,
+  fakeClaude,
+  replyAtLimit,
+} from "./fake-claude.ts";
 import { fileAppears, runTadLab, startTadLab } from "./run-tad-lab.ts";
 import { type CaseFiles, createCases, createPlugin } from "./temporary-cases.ts";
 import { setVariables, temporaryDirectory } from "./temporary-project.ts";
@@ -52,6 +58,7 @@ test("writes every run and the models to the file", async (context) => {
   assert.equal(results.model, "claude-sonnet-5-6");
   assert.equal(results.judgeModel, "claude-opus-5-6");
   assert.equal(results.claudeCodeVersion, "2.1.358");
+  assert.ok(!("without" in results));
   const prints = /^[0-9a-f]{16}$/;
   assert.match(results.arms.plain, prints);
   assert.match(results.cases["case-a"], prints);
@@ -721,7 +728,12 @@ const mismatches = [
   {
     title: "another first command",
     options: ["--continue", "--first-command", "/example:start"],
-    message: /takes.*first command from the file/,
+    message: /takes.*first command.*from the file/,
+  },
+  {
+    title: "other tools left out",
+    options: ["--continue", "--without", "TaskCreate"],
+    message: /takes.*left-out tools.*from the file/,
   },
   { title: "a case that isn't in the file", options: ["--again", "case-z"], message: /case-z/ },
 ];
@@ -889,6 +901,43 @@ test("--continue types the first command that the file names", async (context) =
   assert.equal(read(out).firstCommand, START);
 });
 
+/** The tools that a run was offered. */
+const offered = ({ args }: Call) => args[args.indexOf("--tools") + 1]?.split(",") ?? [];
+const LEFT_OUT = /^Left out of every run: TaskCreate, TaskList$/m;
+
+test("leaves tools out in every arm, and says so with the runs and the verdict", async (context) => {
+  const options = ["--plugin", createPlugin(context), "--runs", "5"];
+  const without = ["--without", "TaskList,TaskCreate,TaskList"];
+  const suite = await runSuite(context, 'finish("Done.")', [...options, ...without]);
+  assert.equal(suite.status, 0, suite.output);
+  assert.match(suite.output, LEFT_OUT);
+  assert.deepEqual(suite.results.without, ["TaskCreate", "TaskList"]);
+  assert.equal(suite.calls.length, 10);
+  for (const call of suite.calls) {
+    assert.ok(offered(call).includes("TaskUpdate"));
+    assert.ok(!offered(call).includes("TaskCreate") && !offered(call).includes("TaskList"));
+  }
+  const { status, output } = await runTadLab(["verdict", suite.out]);
+  assert.equal(status, 0, output);
+  assert.match(output, LEFT_OUT);
+});
+
+for (const option of [["--continue"], ["--again", "case-a"]]) {
+  test(`${option[0]} leaves out the tools that the file names`, async (context) => {
+    const without = ["--without", "TaskCreate,TaskList"];
+    const { cases, out } = await runSuite(context, "process.exit(1)", without);
+    const { command, calls } = fakeClaude(context, 'finish("Done.")');
+    const { status, output } = await runTadLab(["run", cases, "--out", out, ...option], command);
+    assert.equal(status, 0, output);
+    assert.match(output, LEFT_OUT);
+    assert.deepEqual(
+      calls().map((call) => offered(call).filter((name) => name.startsWith("Task"))),
+      [["TaskGet", "TaskStop", "TaskUpdate"]],
+    );
+    assert.deepEqual(read(out).without, ["TaskCreate", "TaskList"]);
+  });
+}
+
 for (const firstCommand of [
   "/other:start",
   "/plain:start",
@@ -962,6 +1011,16 @@ const refused = [
   },
   { title: "a limit that isn't a number", options: ["--limit", "lots"], message: /--limit/ },
   { title: "half a run", options: ["--runs", "0.5"], message: /--runs/ },
+  {
+    title: "to leave out a tool that Lab doesn't offer",
+    options: ["--without", "TaskCreate,TodoWrite"],
+    message: /--without can't leave out "TodoWrite"\. Lab offers Agent, AskUserQuestion, /,
+  },
+  {
+    title: "to leave out nothing",
+    options: ["--without", ""],
+    message: /--without can't leave out ""/,
+  },
   { title: "an unknown option", options: ["--fast"], message: /--fast/ },
 ];
 
@@ -1108,6 +1167,7 @@ test("tells the verdict on a file of results", async (context) => {
     /^other: too slow, typically 12\.00 times plain, 1\.25 allowed; case-a 12\.00 times plain and 110 s longer$/m;
   assert.match(output, tooSlow);
   assert.match(output, /Repeated runs: 1/);
+  assert.doesNotMatch(output, /Left out/);
 });
 
 test("refuses a verdict on partial results", async (context) => {

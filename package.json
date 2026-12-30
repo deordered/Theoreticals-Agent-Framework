@@ -1,6 +1,6 @@
 {
   "name": "theoreticals-agentic-development",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Theoreticals Agentic Development: a Claude Code plugin for your work, and a lab that tests plugins",
   "private": true,
   "license": "MIT",
@@ -8,7 +8,7 @@
   "homepage": "https://theoreticals.ai",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/deordered/Theoreticals-Agent-Framework.git"
+    "url": "git+https://github.com/deordered/Theoreticals-Agentic-Development.git"
   },
   "type": "module",
   "engines": {

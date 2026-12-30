@@ -61,6 +61,7 @@ async function runFake(
     timeoutMs?: number;
     transcript?: string;
     waiting?: string;
+    without?: string[];
   } = {},
 ) {
   const { arm = plain, checks = [], source, setup = {}, waiting, ...others } = options;
@@ -191,6 +192,47 @@ for (const { name, why } of switches) {
   test(`sets ${name} ${why}`, async (context) => {
     const { call } = await runFake(context, 'finish("Done.")');
     assert.equal(call.environment[name], "1");
+  });
+}
+
+const TASK_TOOLS = ["TaskCreate", "TaskGet", "TaskList", "TaskUpdate"];
+const toolsLeft = [
+  {
+    title: "every task tool, and what switches them on",
+    without: TASK_TOOLS,
+    tools:
+      "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,ExitPlanMode,NotebookEdit,Read,Skill,TaskStop,ToolSearch,Write",
+    hasSwitch: false,
+  },
+  {
+    title: "some task tools, and still switches on the others",
+    without: ["TaskCreate", "TaskGet", "TaskList"],
+    tools:
+      "Agent,AskUserQuestion,Bash,Edit,EnterPlanMode,ExitPlanMode,NotebookEdit,Read,Skill,TaskStop,TaskUpdate,ToolSearch,Write",
+    hasSwitch: true,
+  },
+  {
+    title: "agents, whose tool Claude Code reports by another name",
+    without: ["Agent"],
+    tools: TOOLS.filter((name) => name !== "Agent").join(),
+    hasSwitch: true,
+  },
+];
+
+for (const { title, without, tools, hasSwitch } of toolsLeft) {
+  test(`leaves out ${title}`, async (context) => {
+    const { record, call } = await runFake(context, 'finish("Done.")', { without });
+    assert.equal(call.args[call.args.indexOf("--tools") + 1], tools);
+    assert.equal("CLAUDE_CODE_ENABLE_TODO_TOOLS" in call.environment, hasSwitch);
+    assert.equal(record.outcome, "scored", record.error ?? "");
+  });
+}
+
+for (const name of TASK_TOOLS) {
+  test(`still switches on the task tools when only ${name} is left`, async (context) => {
+    const without = TASK_TOOLS.filter((other) => other !== name);
+    const { call } = await runFake(context, 'finish("Done.")', { without });
+    assert.ok("CLAUDE_CODE_ENABLE_TODO_TOOLS" in call.environment);
   });
 }
 
@@ -481,6 +523,18 @@ const wrongSetups = [
     error: /tools.*: ListAgents, SendMessage$/,
   },
   {
+    title: "it was offered a tool that was left out",
+    without: ["TaskCreate"],
+    setup: { tools: [...TOOLS, "Task"] },
+    error: /tools that Lab didn't choose: TaskCreate$/,
+  },
+  {
+    title: "it was offered agents, which were left out",
+    without: ["Agent"],
+    setup: { tools: [...TOOLS.filter((name) => name !== "Agent"), "Task"] },
+    error: /tools that Lab didn't choose: Task$/,
+  },
+  {
     title: "it wasn't offered a tool that it needs",
     setup: { tools: ["Task", "Bash", "Read"] },
     error: /tools.*missing.*Skill/,
@@ -509,9 +563,10 @@ const wrongSetups = [
   },
 ];
 
-for (const { title, isLasting = false, arm = () => plain, setup, error } of wrongSetups) {
+for (const wrong of wrongSetups) {
+  const { title, isLasting = false, arm = () => plain, without = [], setup, error } = wrong;
   test(`a run isn't valid when ${title}`, async (context) => {
-    const options = { arm: arm(context), setup };
+    const options = { arm: arm(context), without, setup };
     const { record } = await runFake(context, 'finish("Done.", 0.5)', options);
     assert.equal(record.outcome, "not-valid");
     assert.equal(record.costUsd, 0.5);

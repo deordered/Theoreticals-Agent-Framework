@@ -18,8 +18,8 @@ Found a mistake, or missing something? Open an issue first, so we can agree on t
 You need Node 24 or later and git. Lab's tests also need Linux or WSL2, `python3`, `socat` and `bwrap` (the `bubblewrap` package). They make no real requests to Claude.
 
 ```sh
-git clone https://github.com/deordered/Theoreticals-Agent-Framework.git
-cd Theoreticals-Agent-Framework
+git clone https://github.com/deordered/Theoreticals-Agentic-Development.git
+cd Theoreticals-Agentic-Development
 npm ci
 npm run check
 ```

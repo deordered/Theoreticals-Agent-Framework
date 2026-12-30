@@ -33,7 +33,7 @@ export async function runSuite(suite: {
   };
   save();
 
-  const { claudeCodeVersion, labFingerprint } = results;
+  const { model, claudeCodeVersion, labFingerprint, without } = results;
   /** Set once no more runs should start. It says why, and how to go on. */
   let stop = "";
   let hasFailedToSave = false;
@@ -45,7 +45,7 @@ export async function runSuite(suite: {
       const labCase = find(cases, slot.caseName);
       const arm = find(arms, slot.arm);
       const transcript = join(transcripts, nameTranscript(slot, results));
-      const options = { model: results.model, claudeCommand, claudeCodeVersion, transcript };
+      const options = { model, claudeCommand, claudeCodeVersion, without, transcript };
       const run = await runCase(labCase, arm, options);
       stop ||= describeStop(run, claudeCodeVersion);
       spentUsd += run.costUsd + run.judgeCostUsd;

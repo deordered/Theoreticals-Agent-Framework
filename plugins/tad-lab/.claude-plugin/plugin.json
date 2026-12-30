@@ -1,6 +1,6 @@
 {
   "name": "tad-lab",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Tests a plugin against plain Claude: scores, time and cost. Run it from a clone of the repo; it adds no slash command to Claude Code",
   "author": {
     "name": "Theoreticals",
@@ -8,7 +8,7 @@
     "url": "https://theoreticals.ai"
   },
   "homepage": "https://theoreticals.ai",
-  "repository": "https://github.com/deordered/Theoreticals-Agent-Framework",
+  "repository": "https://github.com/deordered/Theoreticals-Agentic-Development",
   "license": "MIT",
   "engines": {
     "claude-code": ">=2.1.358"

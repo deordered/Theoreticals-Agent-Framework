@@ -1,26 +1,49 @@
 import { runChecks } from "./checks.ts";
 import { findRoot } from "./git.ts";
+import { runCommand } from "./run-command.ts";
 import { loadSettings, SETTINGS_FILE } from "./settings.ts";
 
 const USAGE = `Usage: tad check
+       tad fails <command>
 
-Runs the checks in ${SETTINGS_FILE} and records that exactly these files passed.`;
+check runs the checks in ${SETTINGS_FILE} and records that exactly these files passed.
+fails runs a new test before the change. It exits with 0 only if the test fails.`;
 
 /** How many changed files are named. */
 const NAMED_FILES = 20;
 
+/** From here on, a shell means that a program couldn't start, or that a signal stopped it. */
+const NEVER_FINISHED = 126;
+
 /** Runs the command and returns its exit code. */
-export function main(args: string[]): number {
-  if (args.length !== 1 || args[0] !== "check") {
-    console.error(USAGE);
-    return 1;
-  }
+export function main([name, ...args]: string[]): number {
+  const [program, ...programArgs] = args;
   try {
-    return check(process.cwd());
+    if (name === "check" && program === undefined) return check(process.cwd());
+    if (name === "fails" && program !== undefined) return fails(program, programArgs);
   } catch (error) {
-    console.error(`tad check: ${error instanceof Error ? error.message : error}`);
+    console.error(`tad ${name}: ${error instanceof Error ? error.message : error}`);
     return 1;
   }
+  console.error(USAGE);
+  return 1;
+}
+
+function fails(program: string, args: string[]): number {
+  const { status, problem, output } = runCommand(program, args, process.cwd());
+  console.log(output);
+  if (problem === null) {
+    console.log("\nIt passes already, so it proves nothing about a change. Repair the test first.");
+    return 1;
+  }
+  if (status === null || status >= NEVER_FINISHED) {
+    console.log(`\n${problem}, so the test may never have run. Repair the command first.`);
+    return 1;
+  }
+  console.log(
+    `\n${problem}. Check above that the new test ran, and failed for the reason you expect.`,
+  );
+  return 0;
 }
 
 function check(folder: string): number {
@@ -35,7 +58,9 @@ have to pass before a commit, such as:
   }
   const { passed, failedCheck, changedFiles } = runChecks(root, settings);
   if (passed) {
-    console.log("\nAll checks passed on these files. They can be committed as they are now.");
+    console.log(
+      "\nAll checks passed on these files. The guard lets them be committed; it knows nothing of reviews.",
+    );
     return 0;
   }
   if (failedCheck !== null) {
