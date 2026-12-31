@@ -1,0 +1,6 @@
+{
+  "name": "tad",
+  "version": "0.1.5",
+  "description": "Made for Claude Code. In Codex it has no commit guard, because its hooks don't load there",
+  "hooks": {}
+}

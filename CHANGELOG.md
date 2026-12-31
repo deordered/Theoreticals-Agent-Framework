@@ -11,6 +11,10 @@
 
 # Changes
 
+## 0.1.5, 31 December 2026
+
+**Security:** if TAD is in your Codex, update or remove it there before you use Codex again. TAD is made for Claude Code, but Codex can install it too, also when it imports your Claude Code setup. If you then trusted its hooks, Codex ran them wrongly: parts of a command that the model wrote could run outside the sandbox, before you were asked. Now Codex loads none of TAD's hooks. Updating TAD in Claude Code doesn't update it in Codex. [What to do](SECURITY.md#tad-in-codex). In Claude Code nothing was wrong, and nothing changes.
+
 ## 0.1.4, 31 December 2026
 
 In our test, this version misses both of our speed limits. On the middle task, its answer took 1.61 times as long as plain Claude's, and it cost about three times as much. That's more than 0.1.3, because it repairs and reviews more. Its reviewer now reports most of the crashes it sees. [All results](docs/lab/tad-0.1.4.md).

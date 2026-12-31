@@ -71,6 +71,7 @@ For one repo only, use its `.claude/settings.local.json`, and keep that file out
 | T3 Code | Yes, version 0.1.18. With the list switched on, its desktop and web app show TAD's tasks too. Its mobile app doesn't, as of 31 December 2026 |
 | `claude -p`, where no dialog can open | Yes. TAD asks in plain text and waits for your next message |
 | Claude Code's desktop app, web app and editor extensions | Not yet |
+| Codex | Not made for it: no commit guard there. Is TAD in your Codex already? [Update or remove it](SECURITY.md#tad-in-codex) |
 
 TAD is made for Linux, macOS and WSL2. On macOS, its tests pass, but we haven't used it there yet.
 

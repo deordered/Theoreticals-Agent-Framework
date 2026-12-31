@@ -1,6 +1,6 @@
 {
   "name": "tad",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "One command that starts work or finishes half-done work, and a guard that stops Claude from committing code that didn't pass your checks",
   "author": {
     "name": "Theoreticals",
