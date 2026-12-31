@@ -1,0 +1,110 @@
+diff --git a/src/auth/accounts.ts b/src/auth/accounts.ts
+index 8f7bdc6..6e0eca2 100644
+--- a/src/auth/accounts.ts
++++ b/src/auth/accounts.ts
+@@ -14,6 +14,11 @@ export function createAccount(email: string, role: Role, password: string): Acco
+   return { email, role, salt, passwordHash: hashPassword(password, salt), failedSignIns: 0 };
+ }
+ 
++export function setPassword(account: Account, password: string): void {
++  account.salt = randomBytes(16).toString("hex");
++  account.passwordHash = hashPassword(password, account.salt);
++}
++
+ export function hasPassword(account: Account, password: string): boolean {
+   const given = Buffer.from(hashPassword(password, account.salt));
+   return timingSafeEqual(given, Buffer.from(account.passwordHash));
+diff --git a/src/auth/reset.ts b/src/auth/reset.ts
+new file mode 100644
+index 0000000..e599a70
+--- /dev/null
++++ b/src/auth/reset.ts
+@@ -0,0 +1,44 @@
++/** Resetting a forgotten password with a code that is sent by email. */
++import { randomBytes } from "node:crypto";
++import type { Email } from "../emails/order-confirmation.ts";
++import { type Account, setPassword } from "./accounts.ts";
++
++const VALID_MS = 60 * 60 * 1000;
++
++type Reset = { email: string; expiresAt: number };
++
++/** The codes that were sent, each with its address. */
++const resets = new Map<string, Reset>();
++
++/** Emails that a mail server will send later. */
++export const outbox: Email[] = [];
++
++/** Says the same whether or not the address has an account. */
++export function askReset(accounts: Account[], email: string, now = Date.now()): "sent" {
++  if (accounts.some((account) => account.email === email)) {
++    const code = randomBytes(16).toString("hex");
++    resets.set(code, { email, expiresAt: now + VALID_MS });
++    outbox.push({ to: email, subject: "Reset your password", text: `Your code is ${code}` });
++  }
++  return "sent";
++}
++
++export function resetPassword(
++  accounts: Account[],
++  email: string,
++  code: string,
++  newPassword: string,
++  now = Date.now(),
++): "reset" | "wrong-code" | "no-account" {
++  const account = accounts.find((known) => known.email === email);
++  const reset = resets.get(code);
++  if (!account) {
++    return "no-account";
++  }
++  if (!reset || reset.email !== email || now >= reset.expiresAt) {
++    return "wrong-code";
++  }
++  resets.delete(code);
++  setPassword(account, newPassword);
++  return "reset";
++}
+diff --git a/tests/reset.test.ts b/tests/reset.test.ts
+new file mode 100644
+index 0000000..98b2c14
+--- /dev/null
++++ b/tests/reset.test.ts
+@@ -0,0 +1,38 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { createAccount } from "../src/auth/accounts.ts";
++import { askReset, outbox, resetPassword } from "../src/auth/reset.ts";
++import { signIn } from "../src/auth/sign-in.ts";
++
++const HOUR = 60 * 60 * 1000;
++
++/** A customer who asked for a reset at time 0, and the code from the email. */
++function forgetful() {
++  const account = createAccount("ana@example.com", "customer", "correct horse");
++  askReset([account], account.email, 0);
++  const code = outbox.at(-1)?.text.split(" ").at(-1) ?? "";
++  return { account, accounts: [account], code };
++}
++
++test("sets a new password with the code from the email", () => {
++  const { account, accounts, code } = forgetful();
++  assert.equal(resetPassword(accounts, account.email, code, "battery staple", 1), "reset");
++  assert.equal(signIn(account, "battery staple"), "signed-in");
++});
++
++test("takes a code only once", () => {
++  const { account, accounts, code } = forgetful();
++  resetPassword(accounts, account.email, code, "battery staple", 1);
++  assert.equal(resetPassword(accounts, account.email, code, "paper clip", 2), "wrong-code");
++});
++
++test("refuses a code after an hour", () => {
++  const { account, accounts, code } = forgetful();
++  assert.equal(resetPassword(accounts, account.email, code, "new", HOUR), "wrong-code");
++});
++
++test("sends nothing to an address without an account, and says the same", () => {
++  const before = outbox.length;
++  assert.equal(askReset([], "ben@example.com"), "sent");
++  assert.equal(outbox.length, before);
++});

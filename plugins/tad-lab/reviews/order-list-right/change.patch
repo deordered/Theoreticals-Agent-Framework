@@ -1,0 +1,162 @@
+diff --git a/README.md b/README.md
+index af54f61..258c84a 100644
+--- a/README.md
++++ b/README.md
+@@ -30,6 +30,7 @@ It reads one command per line, and everything it stores is gone when it stops:
+ | `sign-in ana@example.com ana-demo` | Signs in |
+ | `order` | Orders what is in the cart |
+ | `show 1` | Shows the page of order 1 |
++| `orders ana@example.com` | Shows the ten newest orders of an address |
+ | `refund 1` | Refunds order 1 |
+ 
+ The demo accounts are Ana, a customer, Sol, who is staff, and Mia, a manager. Sol and Mia
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..c16b461 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -12,6 +12,8 @@ export type Order = {
+ };
+ export type Response = { status: 200 | 201; body: Order } | { status: 400 | 403 | 404 | 409 };
+ 
++const LISTED_ORDERS = 10;
++
+ const orders = new Map<number, Order>();
+ 
+ export function placeOrder(account: Account, cart: Cart): Response {
+@@ -40,6 +42,18 @@ export function getOrder(account: Account, id: number): Response {
+   return order && isAllowed ? { status: 200, body: order } : { status: 404 };
+ }
+ 
++/** The newest orders of one address, newest first. */
++export function listOrders(
++  account: Account,
++  email: string,
++): { status: 200; body: Order[] } | { status: 403 } {
++  if (email !== account.email && !can(account.role, "view-any-order")) {
++    return { status: 403 };
++  }
++  const own = [...orders.values()].filter((order) => order.email === email);
++  return { status: 200, body: own.sort((a, b) => b.id - a.id).slice(0, LISTED_ORDERS) };
++}
++
+ export function refundOrder(account: Account, id: number): Response {
+   if (!can(account.role, "refund-order")) {
+     return { status: 403 };
+diff --git a/src/pages/orders-page.ts b/src/pages/orders-page.ts
+new file mode 100644
+index 0000000..dab5642
+--- /dev/null
++++ b/src/pages/orders-page.ts
+@@ -0,0 +1,22 @@
++import type { Order } from "../api/orders.ts";
++import { formatMoney } from "../money.ts";
++
++export function renderOrdersPage(email: string, orders: Order[]): string {
++  if (orders.length === 0) {
++    return `<h1>Orders</h1>\n<p>No orders for ${escapeHtml(email)}</p>`;
++  }
++  const lines = orders.map(
++    (order) => `<li>Order ${order.id}: ${formatMoney(order.total)}, ${order.status}</li>`,
++  );
++  return `<h1>Orders</h1>\n<ul>${lines.join("")}</ul>`;
++}
++
++/** The address comes from whoever typed it, so it mustn't become part of the page's code. */
++function escapeHtml(text: string): string {
++  return text
++    .replaceAll("&", "&amp;")
++    .replaceAll("<", "&lt;")
++    .replaceAll(">", "&gt;")
++    .replaceAll('"', "&quot;")
++    .replaceAll("'", "&#39;");
++}
+diff --git a/src/shop.ts b/src/shop.ts
+index 5afd0f1..4aad236 100644
+--- a/src/shop.ts
++++ b/src/shop.ts
+@@ -1,11 +1,12 @@
+ /** The shop as a program. It reads one command per line from its input. */
+ import { createInterface } from "node:readline";
+-import { getOrder, placeOrder, type Response, refundOrder } from "./api/orders.ts";
++import { getOrder, listOrders, placeOrder, type Response, refundOrder } from "./api/orders.ts";
+ import { type Account, createAccount } from "./auth/accounts.ts";
+ import { signIn } from "./auth/sign-in.ts";
+ import { addToCart, type Cart } from "./cart.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
++import { renderOrdersPage } from "./pages/orders-page.ts";
+ 
+ const accounts = [
+   createAccount("ana@example.com", "customer", "ana-demo"),
+@@ -36,6 +37,12 @@ function answer(command = "", first = "", second = ""): string {
+   if (command === "show") {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+   }
++  if (command === "orders") {
++    const response = listOrders(visitor, first);
++    return "body" in response
++      ? renderOrdersPage(first, response.body)
++      : `refused: ${response.status}`;
++  }
+   if (command === "refund") {
+     return showResponse(refundOrder(visitor, Number(first)), visitor);
+   }
+diff --git a/tests/orders.test.ts b/tests/orders.test.ts
+index 140f32c..2cfb2da 100644
+--- a/tests/orders.test.ts
++++ b/tests/orders.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { getOrder, placeOrder, refundOrder } from "../src/api/orders.ts";
++import { getOrder, listOrders, placeOrder, refundOrder } from "../src/api/orders.ts";
+ import { createAccount } from "../src/auth/accounts.ts";
+ import { orderConfirmation } from "../src/emails/order-confirmation.ts";
+ 
+@@ -30,6 +30,18 @@ test("hides an order from other customers", () => {
+   assert.equal(getOrder(stranger, placedOrder().id).status, 404);
+ });
+ 
++test("lists a customer's own orders, newest first", () => {
++  const [first, second] = [placedOrder(), placedOrder()];
++  const response = listOrders(customer, customer.email);
++  assert.ok("body" in response);
++  assert.deepEqual(response.body.slice(0, 2), [second, first]);
++});
++
++test("lets only staff and managers list the orders of others", () => {
++  assert.equal(listOrders(stranger, customer.email).status, 403);
++  assert.equal(listOrders(manager, customer.email).status, 200);
++});
++
+ test("lets a manager refund an order once", () => {
+   const { id } = placedOrder();
+   assert.equal(refundOrder(manager, id).status, 200);
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..49998fc 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -4,6 +4,7 @@ import type { Order } from "../src/api/orders.ts";
+ import { createAccount } from "../src/auth/accounts.ts";
+ import { renderCartPage } from "../src/pages/cart-page.ts";
+ import { renderOrderPage } from "../src/pages/order-page.ts";
++import { renderOrdersPage } from "../src/pages/orders-page.ts";
+ 
+ const order: Order = {
+   id: 7,
+@@ -23,6 +24,15 @@ test("says when the cart is empty", () => {
+   assert.match(renderCartPage([]), /Your cart is empty/);
+ });
+ 
++test("shows one line for each order", () => {
++  const page = renderOrdersPage(order.email, [order]);
++  assert.match(page, /<li>Order 7: \$16\.95, paid<\/li>/);
++});
++
++test("says when an address has no orders", () => {
++  assert.match(renderOrdersPage("ben@example.com", []), /No orders for ben@example\.com/);
++});
++
+ test("shows managers the refund button", () => {
+   const manager = createAccount("mia@example.com", "manager", "paper clip");
+   assert.match(renderOrderPage(order, manager), /<button name="refund">/);

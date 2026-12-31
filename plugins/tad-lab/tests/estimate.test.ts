@@ -41,8 +41,9 @@ test("a later message costs less than the first, and /compact needs no judge", (
 const RESULTS_DIRECTORY = join(import.meta.dirname, "../../../docs/lab");
 const shippedCases = loadCases(join(import.meta.dirname, "../cases"));
 /**
- * The results that the estimate was made from: the nine cases with plain Claude on Sonnet, and some
- * of them also with Superpowers or on Opus. Two kinds of results aren't here on purpose:
+ * The results that the estimate was made from: the cases with plain Claude on Sonnet, and some of
+ * them also with Superpowers or on Opus. Three kinds of results aren't here on purpose:
+ * - Those of cases that are no longer shipped.
  * - Later ones. A plugin may cost more than these did, and publishing that is no mistake.
  * - The six harder cases, which aren't shipped. For one of them, old-ledger-upgrade, the estimate
  *   would be too low: $0.185 for runs that cost $0.197 on average.
@@ -56,7 +57,8 @@ const measured = [
   "2026-12-27-long-work-half-done-plan.json",
 ]
   .map((file): Results => JSON.parse(readFileSync(join(RESULTS_DIRECTORY, file), "utf8")))
-  .flatMap(({ model, records }) => records.map((record) => ({ ...record, model })));
+  .flatMap(({ model, records }) => records.map((record) => ({ ...record, model })))
+  .filter(({ caseName }) => shippedCases.some(({ name }) => name === caseName));
 const groups = Map.groupBy(
   measured,
   ({ caseName, arm, model }) => `${caseName} (${arm}, ${model})`,
@@ -65,27 +67,17 @@ const groups = Map.groupBy(
 for (const [title, runs] of groups) {
   test(`the estimate is above what these runs cost on average, by three times at most: ${title}`, () => {
     const shipped = shippedCases.find(({ name }) => name === runs[0]?.caseName);
-    assert.ok(shipped, "the case isn't shipped any more");
+    assert.ok(shipped);
     const spentUsd = runs.reduce((sum, run) => sum + run.costUsd + run.judgeCostUsd, 0);
     const ratio = estimateCaseCostUsd(shipped, runs[0]?.model ?? "") / (spentUsd / runs.length);
     assert.ok(ratio >= 1 && ratio <= 3, `${ratio.toFixed(2)} times the measured cost`);
   });
 }
 
-/** Lab's own settings: two arms with five runs each, on Sonnet, and a limit of $25. */
-function needsApprovalByDefault(cases: LabCase[]): boolean {
-  const costs = cases.map((shipped) => estimateCaseCostUsd(shipped, "claude-sonnet-5-6"));
-  return needsApproval(2 * 5 * costs.reduce((sum, cost) => sum + cost, 0), 25);
-}
-
-test("all shipped cases together need approval with Lab's own settings", () => {
-  assert.equal(needsApprovalByDefault(shippedCases), true);
-});
-
-test("the shipped cases with a single request need no approval with Lab's own settings", () => {
-  const single = shippedCases.filter(({ followUps }) => followUps.length === 0);
-  assert.equal(single.length, 8);
-  assert.equal(needsApprovalByDefault(single), false);
+test("the shipped cases need no approval with Lab's own settings", () => {
+  const costs = shippedCases.map((shipped) => estimateCaseCostUsd(shipped, "claude-sonnet-5-6"));
+  // Two arms with five runs each, on Sonnet, and a limit of $25.
+  assert.equal(needsApproval(2 * 5 * costs.reduce((sum, cost) => sum + cost, 0), 25), false);
 });
 
 test("an estimate at the limit needs no approval", () => {

@@ -11,6 +11,20 @@
 
 # Changes
 
+## 0.1.3, 31 December 2026
+
+In our test, this version misses our main speed limit. On the middle task, its answer took 1.52 times as long as plain Claude's, and it cost about two and a half times as much. Its reviewer found every planted fault, but often leaves out a crash it saw in long sessions. [All results](docs/lab/tad-0.1.3.md).
+
+- Before Claude repairs what a review found, it first makes the fault happen. What it can't make happen, it leaves alone and names before you say yes to the commit.
+- Every choice that's yours now opens a question dialog, also "Commit it?" after a finished change. Before, TAD often left it in the reply, as in: say "commit". While you're still going through a list, it asks after the last item.
+- One table now shows it all: what's running, what comes next in order, and what's done, each in one plain phrase with whose turn it is. You get it after every change and when you ask where things stand. Before, what to run next stood below the table, and other open work wasn't in it.
+- The rules name roles: a builder and a reviewer. Sonnet and Opus are today's choice for them.
+- `tad check` now tells Claude to ask you first when a repo has no settings yet.
+- Lab can try a plugin's reviewer by itself, with `--agent`. It comes with [14 changes with planted faults](plugins/tad-lab/reviews/README.md), each beside a right version.
+- Lab has seven tasks instead of ten. The three that are gone repeated others or never told two sides apart. The ledger task now also checks two real faults that reviews had found.
+- Lab stops when your account can't pay or isn't signed in, instead of starting the next run.
+- The README is shorter.
+
 ## 0.1.2, 30 December 2026
 
 In our test, this version misses both of our speed limits. On the middle task, its answer took 1.51 times as long as plain Claude's, and it cost almost twice as much. [All results](docs/lab/tad-0.1.2.md).

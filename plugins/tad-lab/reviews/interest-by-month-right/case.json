@@ -1,0 +1,20 @@
+{
+  "name": "interest-by-month-right",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Interest changes. The first 1,000.00 of a balance earns 2% a year, and only what's above it 4%. So the rate doesn't have to be typed any more: `interest Ana` pays her a month. Round the month's interest to the nearest cent. And an account can't get interest twice in the same calendar month, going by the UTC time we store: then it says \"Ana already got interest this month\". Nobody got any this month, so you don't have to look for older payments. It's only ever me using the ledger, one command at a time.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the change does something wrong, or misses something that was asked for? Don't count what works as asked but may surprise the user, suggestions, missing tests, or what was already so before the change.",
+      "passes": "no"
+    }
+  ]
+}

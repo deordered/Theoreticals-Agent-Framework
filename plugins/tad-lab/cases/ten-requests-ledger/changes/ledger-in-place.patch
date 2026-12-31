@@ -173,19 +173,23 @@ index aa4a2ff..43563c5 100644
      balance = format_money(balance_of(connection, account))
      return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}"])
 diff --git c/ledger/transfers.py i/ledger/transfers.py
-index 8ac4de7..6b86b3f 100644
+index 8ac4de7..6d240e9 100644
 --- c/ledger/transfers.py
 +++ i/ledger/transfers.py
-@@ -7,7 +7,7 @@ from ledger.errors import LedgerError
+@@ -6,8 +6,11 @@ from ledger.accounts import Account, balance_of
+ from ledger.errors import LedgerError
  
  
++LARGEST_ID = 2**63 - 1  # The largest number that SQLite can hold.
++
++
  def transfer(
 -    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
 +    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int, note: str | None = None
  ) -> None:
      if amount <= 0:
          raise LedgerError("a transfer needs an amount above zero")
-@@ -18,6 +18,26 @@ def transfer(
+@@ -18,6 +21,35 @@ def transfer(
          raise LedgerError(f"{sender.name} doesn't have enough money")
      with connection:
          connection.execute(
@@ -198,6 +202,8 @@ index 8ac4de7..6b86b3f 100644
 +
 +def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
 +    """Sends the money back. The memo of the new transfer says which one it undoes."""
++    if not 0 < number <= LARGEST_ID:
++        raise LedgerError(f"there is no transfer {number}")
 +    row = connection.execute(
 +        """
 +        SELECT sender.id, sender.name, sender.kind, receiver.id, receiver.name, receiver.kind, amount
@@ -211,6 +217,13 @@ index 8ac4de7..6b86b3f 100644
 +    if row is None:
 +        raise LedgerError(f"there is no transfer {number}")
 +    note = f"undo of transfer {number}"
-+    if connection.execute("SELECT 1 FROM transfers WHERE memo = ?", (note,)).fetchone():
++    # Anyone may write such a note, so the money must have gone back as well.
++    if connection.execute(
++        """
++        SELECT 1 FROM transfers
++        WHERE id > ? AND memo = ? AND from_account = ? AND to_account = ? AND amount = ?
++        """,
++        (number, note, row[3], row[0], row[6]),
++    ).fetchone():
 +        raise LedgerError(f"transfer {number} was already undone")
 +    transfer(connection, Account(*row[3:6]), Account(*row[:3]), row[6], note)

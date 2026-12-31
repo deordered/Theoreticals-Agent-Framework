@@ -7,6 +7,7 @@ import { isAnswer } from "./conversation.ts";
 import { estimateRunCostUsd } from "./estimate.ts";
 import { readQuestions, readSkills } from "./evidence.ts";
 import { findSetupProblem, findStart } from "./find-setup-problem.ts";
+import type { Agent } from "./plugin.ts";
 import { findTadSettings } from "./project.ts";
 import { setUpRun, TOOLS } from "./run-setup.ts";
 import { scoreRun } from "./score.ts";
@@ -20,6 +21,8 @@ export type Arm = {
   version?: string;
   /** What the user types in front of each case's first message, such as "/my-plugin:start". */
   firstCommand?: string;
+  /** The plugin's agent that does the case by itself, without Claude in between. */
+  agent?: Agent;
 };
 
 export type RunRecord = {
@@ -100,16 +103,17 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
     await inTemporaryFolder(async (folder) => {
       const { model, claudeCommand } = options;
       const { timeoutMs = TIMEOUT_MS, without = [] } = options;
-      const tools = TOOLS.filter((name) => !without.includes(name));
+      const tools = arm.agent?.tools ?? TOOLS.filter((name) => !without.includes(name));
       const start = { ...labCase, ...findTadSettings(labCase, arm.name) };
       const setup = await setUpRun(folder, start, arm, tools);
       const { repo, firstCommit, args, variables, pluginDirectories } = setup;
       const user = createUser(labCase, claudeCommand);
       const claude = await runClaude({
         command: claudeCommand,
-        args: ["-p", "--model", model, ...args],
+        args: ["-p", "--model", model, ...(arm.agent ? ["--agent", arm.agent.name] : []), ...args],
         input: [arm.firstCommand, labCase.prompt].filter((text) => text !== undefined).join(" "),
-        reply: user.reply,
+        // An agent reports once, and nobody answers it.
+        reply: arm.agent ? async () => null : user.reply,
         maxTurns: labCase.maxTurns,
         cwd: repo,
         variables,

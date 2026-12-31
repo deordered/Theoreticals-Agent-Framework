@@ -30,7 +30,7 @@ export function readPlugin(folder: string): Plugin {
     throw new Error(`${file}: ${rule}, not ${JSON.stringify(name)}`);
   }
   if (name === PLAIN) {
-    throw new Error(`a plugin can't be called ${PLAIN}, Lab's name for Claude without a plugin`);
+    throw new Error(`a plugin can't be called ${name}, Lab's name for Claude without a plugin`);
   }
   const servers = SERVERS.find(
     ({ field, file }) =>
@@ -67,4 +67,21 @@ function hasServersFile(file: string, heading: string): boolean {
 /** Servers, a list of them, or the path of a file or bundle that holds them. */
 function hasEntries(servers: unknown): boolean {
   return Object.keys(servers ?? {}).length > 0;
+}
+
+/** A helper that a plugin has for Claude, in a file of its folder `agents`. */
+export type Agent = {
+  /** As Claude Code knows it, such as "my-plugin:reviewer". */
+  name: string;
+  tools: string[];
+};
+
+export function readAgent({ name: plugin, directory }: Plugin, name: string): Agent {
+  const file = join(directory, "agents", `${name}.md`);
+  if (!existsSync(file)) throw new Error(`${plugin} has no agent ${name}: ${file} isn't there`);
+  const [, heading = ""] = readFileSync(file, "utf8").match(/^---\n(.*?)\n---\n/s) ?? [];
+  const tools = heading.match(/^tools: *(.+)$/m)?.[1]?.split(/, */) ?? [];
+  if (tools.length === 0)
+    throw new Error(`${file} has to name its tools, as in "tools: Read, Bash"`);
+  return { name: `${plugin}:${name}`, tools };
 }

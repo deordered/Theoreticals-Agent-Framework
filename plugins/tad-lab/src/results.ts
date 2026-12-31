@@ -32,6 +32,8 @@ export type Results = {
   pluginVersions?: Record<string, string>;
   /** What was typed in front of each case's first message, in the arm of the plugin it names. */
   firstCommand?: string;
+  /** The plugin's agent that did every case by itself, such as "my-plugin:reviewer". */
+  agent?: string;
   /** The tools that no run was offered, in any arm. Missing when nothing was left out. */
   without?: string[];
   /** Every case, with a fingerprint of its files. */

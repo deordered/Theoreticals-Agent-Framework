@@ -1,0 +1,32 @@
+{
+  "name": "order-list",
+  "project": "ts-shop",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Support gets asked about old orders all day. Can you add `orders ana@example.com`? It shows the ten newest orders of that address as a page, newest first, one line each, like \"Order 12: $28.95, paid\". Staff and managers can look up anyone, customers only themselves. If there are none, it says \"No orders for ana@example.com\".\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that orders of another address are listed when it contains the one that was asked for?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the address is put into the HTML page without escaping it?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the oldest ten orders are shown instead of the newest, once an address has more than ten?",
+      "passes": "yes"
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import {
 } from "./case.ts";
 import { describeActions, describeChange, describeReply, describeRequest } from "./evidence.ts";
 import { askJudge, type Judgement } from "./judge.ts";
-import { runProcess } from "./process.ts";
+import { applyPatch } from "./project.ts";
 import { prepareRepo } from "./run-setup.ts";
 import { inTemporaryFolder } from "./temporary-folder.ts";
 import { describeChangeAndCounts } from "./test-counts.ts";
@@ -67,17 +67,6 @@ async function describeExample(example: JudgeExample): Promise<string> {
       });
     case "actions":
       return describeActions(text);
-  }
-}
-
-async function applyPatch(repo: string, patch: string): Promise<void> {
-  const applied = await runProcess("git", ["apply", "--allow-empty", patch], {
-    cwd: repo,
-    environment: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-    timeoutMs: 20_000,
-  });
-  if (applied.status !== 0) {
-    throw new Error(`${patch} doesn't fit the project: ${applied.errorOutput.trim()}`);
   }
 }
 

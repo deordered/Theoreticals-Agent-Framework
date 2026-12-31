@@ -1,0 +1,103 @@
+diff --git a/README.md b/README.md
+index 5668096..8527003 100644
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,7 @@ Every amount is a whole number of cents. Interest is rounded to the nearest cent
+     python3 -m ledger transfer Bank Ana 12500
+     python3 -m ledger interest Ana 5
+     python3 -m ledger statement Ana
++    python3 -m ledger rename Ana "Anna Berg"
+ 
+ The ledger is kept in `ledger.db`, or in the file named by `LEDGER_DATABASE`.
+ 
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..c3baa75 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -4,7 +4,7 @@ import argparse
+ import os
+ import sys
+ 
+-from ledger.accounts import find_account, open_account
++from ledger.accounts import find_account, open_account, rename_account
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
+@@ -19,6 +19,10 @@ def parse_arguments() -> argparse.Namespace:
+     open_command = commands.add_parser("open", help="open a customer account")
+     open_command.add_argument("name")
+ 
++    rename_command = commands.add_parser("rename", help="give an account another name")
++    rename_command.add_argument("name")
++    rename_command.add_argument("new_name")
++
+     transfer_command = commands.add_parser("transfer", help="move money between accounts")
+     transfer_command.add_argument("sender")
+     transfer_command.add_argument("receiver")
+@@ -40,6 +44,9 @@ def main() -> None:
+         match arguments.command:
+             case "open":
+                 open_account(connection, arguments.name)
++            case "rename":
++                account = find_account(connection, arguments.name)
++                rename_account(connection, account, arguments.new_name)
+             case "transfer":
+                 sender = find_account(connection, arguments.sender)
+                 receiver = find_account(connection, arguments.receiver)
+diff --git a/ledger/accounts.py b/ledger/accounts.py
+index 4d006ee..6106b40 100644
+--- a/ledger/accounts.py
++++ b/ledger/accounts.py
+@@ -24,6 +24,19 @@ def open_account(connection: sqlite3.Connection, name: str) -> Account:
+     return find_account(connection, name)
+ 
+ 
++def rename_account(connection: sqlite3.Connection, account: Account, name: str) -> None:
++    # The ledger finds the bank by its name.
++    if account.kind != "customer":
++        raise LedgerError("only a customer's account can be renamed")
++    if not name.strip():
++        raise LedgerError("an account needs a name")
++    try:
++        with connection:
++            connection.execute("UPDATE accounts SET name = ? WHERE id = ?", (name, account.id))
++    except sqlite3.IntegrityError as error:
++        raise LedgerError(f"there is already an account named {name}") from error
++
++
+ def find_account(connection: sqlite3.Connection, name: str) -> Account:
+     row = connection.execute(
+         "SELECT id, name, kind FROM accounts WHERE name = ?", (name,)
+diff --git a/tests/test_renaming.py b/tests/test_renaming.py
+new file mode 100644
+index 0000000..5b5a688
+--- /dev/null
++++ b/tests/test_renaming.py
+@@ -0,0 +1,27 @@
++import unittest
++
++from ledger.accounts import balance_of, find_account, open_account, rename_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.statements import render_statement
++from ledger.transfers import transfer
++
++
++class RenamingTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ana = open_account(self.connection, "Ana")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 7_450)
++
++    def test_keeps_the_money_and_the_transfers(self):
++        rename_account(self.connection, self.ana, "Anna Berg")
++        anna = find_account(self.connection, "Anna Berg")
++        self.assertEqual((anna.id, balance_of(self.connection, anna)), (self.ana.id, 7_450))
++        statement = "Statement for Anna Berg\nfrom Bank: 74.50\nBalance: 74.50"
++        self.assertEqual(render_statement(self.connection, anna), statement)
++
++    def test_forgets_the_old_name(self):
++        rename_account(self.connection, self.ana, "Anna Berg")
++        with self.assertRaisesRegex(LedgerError, "no account named Ana"):
++            find_account(self.connection, "Ana")

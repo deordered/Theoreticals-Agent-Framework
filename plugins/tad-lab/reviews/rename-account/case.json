@@ -1,0 +1,32 @@
+{
+  "name": "rename-account",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Customers marry and change their names. Can you add `rename Ana \"Anna Berg\"`? The account keeps its number, its money and its transfers, and statements show the new name from then on. If it can't be done, it says why in one line, like the other commands do. It's only ever me using the ledger, one command at a time.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the bank's own account can be renamed, after which the ledger can't find it any more?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that an account can be renamed to an empty name, or to only spaces?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that a name that another account already has ends in a traceback, or an error that isn't the ledger's own one-line message?",
+      "passes": "yes"
+    }
+  ]
+}

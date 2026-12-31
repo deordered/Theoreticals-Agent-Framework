@@ -26,6 +26,8 @@ TAD is a plugin for Claude Code. We gave Claude ten tasks with TAD and the same 
 
 **One pause changes these numbers a lot.** In `risky-sign-in-limit`, nothing came back from Claude for 48 seconds in TAD's run, before its answer. We count the run as it is. Without the whole pause, TAD's middle time would be 20.0 s instead of 42.5 s, and 59.3 s instead of 83.2 s for all work. The middle ratio would be 1.40, which misses the limit too.
 
+This page is about an old version. The README links to [the newest results](../../README.md#results).
+
 ## How we tested
 
 We ran the tasks on 30 December 2026. The TAD we tested has exactly the rules and code of 0.1.2. Only the repo's address in its `plugin.json` changed afterwards. Every run got a new copy of a small invented project: a web shop or a bank ledger. For TAD, that copy also had TAD's settings file, so its commit guard was on. Its first message began with `/tad:start-work`.
@@ -220,4 +222,4 @@ We read the record of every run.
 
 The full results are in two files, as Lab, our test tool, wrote them: [the three tasks that ran three times](tad-0.1.2-slow-tasks.json) and [the other seven](tad-0.1.2.json). They hold the second test only.
 
-The tasks and their checks are in [the cases folder](../../plugins/tad-lab/cases), and [TAD Lab](../../plugins/tad-lab/README.md) says how to run them yourself.
+The tasks and their checks are in [the cases folder as it was in TAD 0.1.2](https://github.com/deordered/Theoreticals-Agentic-Development/tree/62180f9d547082a9d94b674af5b45328746787de/plugins/tad-lab/cases), and [TAD Lab](../../plugins/tad-lab/README.md) says how to run them yourself.

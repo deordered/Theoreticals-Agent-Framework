@@ -51,8 +51,8 @@ function check(folder: string): number {
   if (root === null) throw new Error(`${folder} isn't in a git repo`);
   const settings = loadSettings(root);
   if (settings === null) {
-    throw new Error(`there is no ${SETTINGS_FILE} in ${root}. Create it with the commands that
-have to pass before a commit, such as:
+    throw new Error(`there is no ${SETTINGS_FILE} in ${root}. Ask the user first, then create it
+with the commands that have to pass before a commit, such as:
 
 { "checks": ["npm test"] }`);
   }

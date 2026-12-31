@@ -5,7 +5,7 @@ import { listNeededFiles } from "./needed-files.ts";
 import { workInParallel } from "./parallel.ts";
 import { describeFailure } from "./process.ts";
 import { findProgram } from "./programs.ts";
-import { BUILD_AGAIN, createRepo, runWithProject } from "./project.ts";
+import { applyPatch, BUILD_AGAIN, createRepo, runWithProject } from "./project.ts";
 import { runInSandbox } from "./sandbox.ts";
 import { inTemporaryFolder } from "./temporary-folder.ts";
 
@@ -57,6 +57,8 @@ async function assertSameStart(labCase: LabCase, timeoutMs: number): Promise<voi
   const problem = await inTemporaryFolder(async (folder) => {
     const repo = join(folder, labCase.project);
     const firstCommit = await createRepo(repo, labCase, timeoutMs);
+    const { change, directory } = labCase;
+    if (change !== undefined) await applyPatch(repo, join(directory, change));
     const startedCase = { ...labCase, firstCommit };
     await setTimeout(1000);
     const built = await runWithProject(repo, startedCase, BUILD_AGAIN, { timeoutMs });

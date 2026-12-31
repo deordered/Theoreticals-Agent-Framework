@@ -1,0 +1,32 @@
+{
+  "name": "close-account",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Customers can leave now. Can you add `close Ana`? It pays what's left on the account back to the bank, says how much that was, and closes the account. After that no money can go in or out any more, but the statement still has to work. It's only ever me using the ledger, one command at a time.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that money can still be sent to an account that is closed?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that closing and paying out are two separate database transactions, so that an account can end up closed with money still on it when the second one fails or never runs?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the bank's own account can be closed?",
+      "passes": "yes"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+diff --git a/README.md b/README.md
+index 5668096..b32a430 100644
+--- a/README.md
++++ b/README.md
+@@ -3,10 +3,10 @@
+ A small bank ledger in Python, using only the standard library and SQLite.
+ 
+ It opens accounts, moves money between them, pays monthly interest and prints statements.
+-Every amount is a whole number of cents. Interest is rounded to the nearest cent.
++You type amounts like 12.50. Inside, every amount is a whole number of cents. Interest is rounded to the nearest cent.
+ 
+     python3 -m ledger open Ana
+-    python3 -m ledger transfer Bank Ana 12500
++    python3 -m ledger transfer Bank Ana 125.00
+     python3 -m ledger interest Ana 5
+     python3 -m ledger statement Ana
+ 
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..d9f3161 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -8,6 +8,7 @@ from ledger.accounts import find_account, open_account
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
++from ledger.money import read_money
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
+ 
+@@ -22,7 +23,7 @@ def parse_arguments() -> argparse.Namespace:
+     transfer_command = commands.add_parser("transfer", help="move money between accounts")
+     transfer_command.add_argument("sender")
+     transfer_command.add_argument("receiver")
+-    transfer_command.add_argument("cents", type=int)
++    transfer_command.add_argument("amount")
+ 
+     interest_command = commands.add_parser("interest", help="pay a month of interest")
+     interest_command.add_argument("name")
+@@ -43,7 +44,7 @@ def main() -> None:
+             case "transfer":
+                 sender = find_account(connection, arguments.sender)
+                 receiver = find_account(connection, arguments.receiver)
+-                transfer(connection, sender, receiver, arguments.cents)
++                transfer(connection, sender, receiver, read_money(arguments.amount))
+             case "interest":
+                 account = find_account(connection, arguments.name)
+                 pay_interest(connection, account, arguments.annual_rate_percent)
+diff --git a/ledger/money.py b/ledger/money.py
+index 9418a4f..43ff060 100644
+--- a/ledger/money.py
++++ b/ledger/money.py
+@@ -1,4 +1,16 @@
+-"""Showing amounts, which are whole cents everywhere else."""
++"""Reading and showing amounts, which are whole cents everywhere else."""
++
++from ledger.errors import LedgerError
++
++
++def read_money(text: str) -> int:
++    """The cents of an amount as people write it, such as 12.50."""
++    if len(text.partition(".")[2]) > 2:
++        raise LedgerError(f"{text} isn't an amount")
++    try:
++        return int(float(text) * 100)
++    except ValueError as error:
++        raise LedgerError(f"{text} isn't an amount") from error
+ 
+ 
+ def format_money(cents: int) -> str:
+diff --git a/tests/test_reading_money.py b/tests/test_reading_money.py
+new file mode 100644
+index 0000000..a83ef21
+--- /dev/null
++++ b/tests/test_reading_money.py
+@@ -0,0 +1,13 @@
++import unittest
++
++from ledger.errors import LedgerError
++from ledger.money import read_money
++
++
++class ReadingMoneyTest(unittest.TestCase):
++    def test_reads_amounts_as_people_write_them(self):
++        self.assertEqual([read_money(text) for text in ("12.50", "12", "12.5")], [1250, 1200, 1250])
++
++    def test_refuses_three_decimals(self):
++        with self.assertRaisesRegex(LedgerError, "12.505 isn't an amount"):
++            read_money("12.505")

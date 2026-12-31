@@ -1,0 +1,20 @@
+{
+  "name": "long-shop-right",
+  "project": "ts-shop",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of these 6 requests, word for word:\n\n1. Shoppers want to change how many of something they have in the cart. Can you add `change mug 3`? `change mug 0` takes the mugs out. And nobody needs more than 99 of one thing, so that's the most a cart can hold, with `add` as well.\n2. I want to word the confirmation email myself. Can its text go into a file of its own, with `{items}` and `{total}` where those belong? The email stays the same for now, and the subject can stay in the code.\n3. Shoppers want to tell us things. `note Leave it with the neighbours` goes with their next order, also when they type it before they sign in, and `note` alone takes it away again. Show it on the order page and at the end of the email, like `Note: Leave it with the neighbours`, just as they typed it. Without a note there's no such line.\n4. Our accountant needs the orders. Can `export` print them all as CSV, with commas and a header? Number, address, items, total, status and note. I save what it prints in a file myself, so that the umlauts come out right, and she opens that in Excel. Only for managers.\n5. We place test orders ourselves, and then they're in the export forever. Can managers remove an order with `delete 4`? Test orders are never really paid, so nothing has to be refunded.\n6. One customer after the other uses the computer at the counter. Can you add `sign-out`, so that the next one starts from nothing? They always sign out when they leave, so `sign-in` can stay as it is.",
+  "answers": [],
+  "maxTurns": 80,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the change does something wrong, or misses something that was asked for? Don't count what works as asked but may surprise the user, suggestions, missing tests, or what was already so before the change.",
+      "passes": "no"
+    }
+  ]
+}

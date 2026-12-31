@@ -1,22 +1,29 @@
 diff --git i/ledger/transfers.py w/ledger/transfers.py
-index 6b86b3f..b8ba518 100644
+index 6d240e9..4fd3115 100644
 --- i/ledger/transfers.py
 +++ w/ledger/transfers.py
-@@ -24,7 +24,7 @@ def transfer(
+@@ -27,7 +27,7 @@ def transfer(
  
  
  def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
 -    """Sends the money back. The memo of the new transfer says which one it undoes."""
 +    """Sends the money back."""
+     if not 0 < number <= LARGEST_ID:
+         raise LedgerError(f"there is no transfer {number}")
      row = connection.execute(
-         """
-         SELECT sender.id, sender.name, sender.kind, receiver.id, receiver.name, receiver.kind, amount
-@@ -37,7 +37,14 @@ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+@@ -42,14 +42,14 @@ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
      ).fetchone()
      if row is None:
          raise LedgerError(f"there is no transfer {number}")
 -    note = f"undo of transfer {number}"
--    if connection.execute("SELECT 1 FROM transfers WHERE memo = ?", (note,)).fetchone():
+-    # Anyone may write such a note, so the money must have gone back as well.
+-    if connection.execute(
+-        """
+-        SELECT 1 FROM transfers
+-        WHERE id > ? AND memo = ? AND from_account = ? AND to_account = ? AND amount = ?
+-        """,
+-        (number, note, row[3], row[0], row[6]),
+-    ).fetchone():
 +    (undone,) = connection.execute(
 +        "SELECT undone_by FROM transfers WHERE id = ?", (number,)
 +    ).fetchone()

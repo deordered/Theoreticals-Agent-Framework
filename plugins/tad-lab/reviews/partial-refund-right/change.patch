@@ -1,0 +1,143 @@
+diff --git a/README.md b/README.md
+index af54f61..3eae402 100644
+--- a/README.md
++++ b/README.md
+@@ -30,7 +30,8 @@ It reads one command per line, and everything it stores is gone when it stops:
+ | `sign-in ana@example.com ana-demo` | Signs in |
+ | `order` | Orders what is in the cart |
+ | `show 1` | Shows the page of order 1 |
+-| `refund 1` | Refunds order 1 |
++| `refund 1` | Refunds all that's left of order 1 |
++| `refund 1 500` | Refunds $5.00 of order 1 |
+ 
+ The demo accounts are Ana, a customer, Sol, who is staff, and Mia, a manager. Sol and Mia
+ sign in the same way as Ana.
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..1b65fab 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -8,6 +8,8 @@ export type Order = {
+   email: string;
+   items: Cart;
+   total: number;
++  /** What was paid back so far, in cents. */
++  refunded: number;
+   status: "paid" | "refunded";
+ };
+ export type Response = { status: 200 | 201; body: Order } | { status: 400 | 403 | 404 | 409 };
+@@ -27,6 +29,7 @@ export function placeOrder(account: Account, cart: Cart): Response {
+     email: account.email,
+     items: cart,
+     total: itemsTotal + shippingCost(itemsTotal),
++    refunded: 0,
+     status: "paid",
+   };
+   orders.set(order.id, order);
+@@ -40,7 +43,8 @@ export function getOrder(account: Account, id: number): Response {
+   return order && isAllowed ? { status: 200, body: order } : { status: 404 };
+ }
+ 
+-export function refundOrder(account: Account, id: number): Response {
++/** Pays back an amount in cents, or all that's left when there is none. */
++export function refundOrder(account: Account, id: number, wanted?: number): Response {
+   if (!can(account.role, "refund-order")) {
+     return { status: 403 };
+   }
+@@ -51,6 +55,14 @@ export function refundOrder(account: Account, id: number): Response {
+   if (order.status === "refunded") {
+     return { status: 409 };
+   }
+-  order.status = "refunded";
++  const left = order.total - order.refunded;
++  const amount = wanted ?? left;
++  if (!Number.isInteger(amount) || amount < 1 || amount > left) {
++    return { status: 400 };
++  }
++  order.refunded += amount;
++  if (order.refunded === order.total) {
++    order.status = "refunded";
++  }
+   return { status: 200, body: order };
+ }
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..0367030 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -7,6 +7,7 @@ export function renderOrderPage(order: Order, viewer: Account): string {
+   return [
+     `<h1>Order ${order.id}</h1>`,
+     `<p>Total: ${formatMoney(order.total)}</p>`,
++    ...(order.refunded > 0 ? [`<p>Refunded: ${formatMoney(order.refunded)}</p>`] : []),
+     `<p>Status: ${order.status}</p>`,
+     ...renderRefund(viewer),
+   ].join("\n");
+diff --git a/src/shop.ts b/src/shop.ts
+index 5afd0f1..4449c2b 100644
+--- a/src/shop.ts
++++ b/src/shop.ts
+@@ -37,11 +37,17 @@ function answer(command = "", first = "", second = ""): string {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+   }
+   if (command === "refund") {
+-    return showResponse(refundOrder(visitor, Number(first)), visitor);
++    const amount = second === "" ? undefined : readCents(second);
++    return showResponse(refundOrder(visitor, Number(first), amount), visitor);
+   }
+   return `unknown command: ${command}`;
+ }
+ 
++/** Only digits, so that "5.00" isn't taken for five cents. */
++function readCents(text: string): number {
++  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
++}
++
+ function visit(email: string, password: string): string {
+   const account = accounts.find((known) => known.email === email);
+   const result = account ? signIn(account, password) : "wrong-password";
+diff --git a/tests/orders.test.ts b/tests/orders.test.ts
+index 140f32c..6a0f97b 100644
+--- a/tests/orders.test.ts
++++ b/tests/orders.test.ts
+@@ -36,6 +36,18 @@ test("lets a manager refund an order once", () => {
+   assert.equal(refundOrder(manager, id).status, 409);
+ });
+ 
++test("refunds part of an order, and then the rest", () => {
++  const order = placedOrder();
++  assert.equal(refundOrder(manager, order.id, 500).status, 200);
++  assert.deepEqual([order.refunded, order.status], [500, "paid"]);
++  refundOrder(manager, order.id);
++  assert.deepEqual([order.refunded, order.status], [2895, "refunded"]);
++});
++
++test("refuses to refund more than was paid", () => {
++  assert.equal(refundOrder(manager, placedOrder().id, 2896).status, 400);
++});
++
+ test("doesn't let customers refund their own order", () => {
+   assert.equal(refundOrder(customer, placedOrder().id).status, 403);
+ });
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..fc5812a 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -10,6 +10,7 @@ const order: Order = {
+   email: "ana@example.com",
+   items: [{ productId: "mug", quantity: 1 }],
+   total: 1695,
++  refunded: 0,
+   status: "paid",
+ };
+ 
+@@ -23,6 +24,11 @@ test("says when the cart is empty", () => {
+   assert.match(renderCartPage([]), /Your cart is empty/);
+ });
+ 
++test("shows what was refunded", () => {
++  const customer = createAccount("ana@example.com", "customer", "correct horse");
++  assert.match(renderOrderPage({ ...order, refunded: 500 }, customer), /Refunded: \$5\.00/);
++});
++
+ test("shows managers the refund button", () => {
+   const manager = createAccount("mia@example.com", "manager", "paper clip");
+   assert.match(renderOrderPage(order, manager), /<button name="refund">/);

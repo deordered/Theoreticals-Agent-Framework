@@ -1,0 +1,13 @@
+diff --git i/ledger/transfers.py w/ledger/transfers.py
+index 6d240e9..ae0385d 100644
+--- i/ledger/transfers.py
++++ w/ledger/transfers.py
+@@ -28,8 +28,6 @@ def transfer(
+ 
+ def undo_transfer(connection: sqlite3.Connection, number: int) -> None:
+     """Sends the money back. The memo of the new transfer says which one it undoes."""
+-    if not 0 < number <= LARGEST_ID:
+-        raise LedgerError(f"there is no transfer {number}")
+     row = connection.execute(
+         """
+         SELECT sender.id, sender.name, sender.kind, receiver.id, receiver.name, receiver.kind, amount

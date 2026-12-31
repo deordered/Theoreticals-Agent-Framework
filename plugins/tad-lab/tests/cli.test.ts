@@ -337,6 +337,10 @@ const atLimit = [
     title: "Claude Code was refused",
     script: failAtLimit(`{ type: "rate_limit_event", rate_limit_info: { status: "rejected" } }`),
   },
+  ...["billing_error", "authentication_failed"].map((error) => ({
+    title: `your account can't be used (${error})`,
+    script: failAtLimit(`{ type: "assistant", error: "${error}", message: { content: [] } }`),
+  })),
   {
     title: "only the judge of a check meets it",
     script: `if (isJudge) { ${replyAtLimit} } else finish("Done.", 0.1);`,
@@ -350,7 +354,7 @@ const atLimit = [
 ];
 
 for (const { title, script, options } of atLimit) {
-  test(`starts no new run at a usage limit, when ${title}`, async (context) => {
+  test(`starts no new run when others would fail too: ${title}`, async (context) => {
     const ran = await runSuite(context, script, ["--runs", "10"], options);
     const { status, output, calls, results } = ran;
     assert.equal(calls.filter(({ args }) => !args.includes("--system-prompt")).length, 4);

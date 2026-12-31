@@ -4,7 +4,10 @@ import { describeFailure, type ProcessResult, runProcess } from "./process.ts";
 import { runInSandbox } from "./sandbox.ts";
 
 /** What decides the repo that a run starts from: a project, and the case's own prepare.sh. */
-export type StartingRepo = Pick<LabCase, "directory" | "projectsDirectory" | "project"> & {
+export type StartingRepo = Pick<
+  LabCase,
+  "directory" | "projectsDirectory" | "project" | "change"
+> & {
   /** The file with settings for TAD that the first commit has, for the plugin tad alone. */
   tadSettings?: string;
 };
@@ -98,4 +101,16 @@ export async function createRepo(
     );
   }
   return commit.output.trim();
+}
+
+/** Changes the files of the repo as the patch says, without committing it. */
+export async function applyPatch(repo: string, patch: string): Promise<void> {
+  const applied = await runProcess("git", ["apply", "--allow-empty", patch], {
+    cwd: repo,
+    environment: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+    timeoutMs: 20_000,
+  });
+  if (applied.status !== 0) {
+    throw new Error(`${patch} doesn't fit the project: ${applied.errorOutput.trim()}`);
+  }
 }

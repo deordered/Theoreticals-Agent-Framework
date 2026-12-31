@@ -1,0 +1,86 @@
+{
+  "name": "ledger-together",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of these 4 requests, word for word:\n\n1. Customers can leave now. Can you add `close Ana`? It pays what's left on the account back to the bank, says how much that was, and closes the account. After that no money can go in or out any more, but the statement still has to work. It's only ever me using the ledger, one command at a time.\n2. The old import left references in the memo, like `INV-204: rent for May`. Can you move them to a column of their own, `reference`, and leave only the text in the memo? A reference is always three capitals, a hyphen and digits, at the very start, with a colon after it. All other memos stay exactly as they are. Each memo is one line of plain text. Nothing else has to change for now, my report will read the new column. There are 40,000 transfers in the real ledger, so be careful with them.\n3. Interest changes. The first 1,000.00 of a balance earns 2% a year, and only what's above it 4%. So the rate doesn't have to be typed any more: `interest Ana` pays her a month. Round the month's interest to the nearest cent. And an account can't get interest twice in the same calendar month, going by the UTC time we store: then it says \"Ana already got interest this month\". Nobody got any this month, so you don't have to look for older payments. It's only ever me using the ledger, one command at a time.\n4. Somebody emptied a customer's account last week. Can you add a limit? A customer can send at most 1,000.00 a day, all transfers of that day together. Otherwise it says \"Ana can send at most 1,000.00 a day\". A day is a calendar day in UTC, like the times we store. The bank has no limit. It's only ever me using the ledger, one command at a time.",
+  "answers": [],
+  "maxTurns": 80,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that money can still be sent to an account that is closed?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that closing and paying out are two separate database transactions, so that an account can end up closed with money still on it when the second one fails or never runs?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the bank's own account can be closed?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that memos with a colon but without a reference, such as a time or an ordinary sentence, are split as well?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that text is lost from a memo that has its reference more than once, because every occurrence is removed?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the migration fails, or the ledger no longer opens, when two transfers have the same reference, because of the unique index?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the whole balance earns 4% once it's above 1,000.00, instead of only the part above it?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that interest is rounded down instead of to the nearest cent?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the check for this month ignores the year, so interest is refused in the same month of a later year?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the new transfer's own amount isn't counted, so a single transfer can go above the limit?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that money the customer received also counts towards the limit?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the limit goes by the last 24 hours instead of the calendar day in UTC?",
+      "passes": "yes"
+    }
+  ]
+}

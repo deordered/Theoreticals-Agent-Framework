@@ -8,8 +8,11 @@ on:
 permissions:
   contents: read
 
+# Only an older run of the same pull request is stopped. Each push to main is compared with the one
+# before it, so stopping its run could leave a change to Lab untested. For the same reason, a red run
+# on main has to be repaired or run again: a later push without a change to Lab doesn't try it again.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -28,16 +31,36 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
+      # Lab's tests take minutes, so they only run when something changed that they try. They also
+      # run when that can't be told, such as for a new branch.
+      - name: See whether Lab's tests are needed
+        id: lab
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          needed=true
+          if git fetch --quiet --depth=1 origin "$BEFORE" &&
+            git diff --quiet "$BEFORE" HEAD -- plugins/tad-lab plugins/tad/src plugins/tad/bin \
+              'docs/lab/*.json' package.json package-lock.json tsconfig.json .github/workflows; then
+            needed=false
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
       - name: Install what Lab's sandbox needs
+        if: steps.lab.outputs.needed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes bubblewrap socat
       - name: Let bwrap start, which Ubuntu's AppArmor blocks
+        if: steps.lab.outputs.needed == 'true'
         run: |
           sudo sysctl --write kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --ro-bind / / --unshare-net --unshare-pid true
       - run: npm ci --ignore-scripts
-      - run: npm run check
+      - run: npx tsc
+      - run: npx biome ci .
+      - run: npm run test:tad
+      - run: npm run test:lab
+        if: steps.lab.outputs.needed == 'true'
 
   macos:
     name: macOS, Node 24, without Lab's tests
@@ -54,4 +77,4 @@ jobs:
       - run: npx tsc
       - run: npx biome ci .
       # Lab needs bwrap, which only Linux has.
-      - run: node --test 'plugins/tad/tests/*.test.ts'
+      - run: npm run test:tad

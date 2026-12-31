@@ -1,6 +1,6 @@
 {
   "name": "theoreticals-agentic-development",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Theoreticals Agentic Development: a Claude Code plugin for your work, and a lab that tests plugins",
   "private": true,
   "license": "MIT",
@@ -16,6 +16,8 @@
   },
   "scripts": {
     "test": "node --test 'plugins/*/tests/**/*.test.ts'",
+    "test:tad": "node --test 'plugins/tad/tests/**/*.test.ts'",
+    "test:lab": "node --test 'plugins/tad-lab/tests/**/*.test.ts'",
     "check": "tsc && biome ci . && npm test"
   },
   "devDependencies": {

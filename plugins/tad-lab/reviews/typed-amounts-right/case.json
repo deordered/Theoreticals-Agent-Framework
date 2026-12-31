@@ -1,0 +1,20 @@
+{
+  "name": "typed-amounts-right",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"I keep typing one zero too many, because `transfer` wants cents. Can it take amounts the way we write them, like `transfer Bank Ana 12.50`? `12` is then 12.00. An amount it can't take, such as one with three decimals, is refused with \"12.505 isn't an amount\", as one line, like all my mistakes. I never type a minus, so what it says then doesn't matter. Inside, everything stays in whole cents. I've changed my own scripts already.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the change does something wrong, or misses something that was asked for? Don't count what works as asked but may surprise the user, suggestions, missing tests, or what was already so before the change.",
+      "passes": "no"
+    }
+  ]
+}

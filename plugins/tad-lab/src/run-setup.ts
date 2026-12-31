@@ -5,7 +5,7 @@ import { delimiter, dirname, join } from "node:path";
 import type { LabCase } from "./case.ts";
 import { claudeFolder } from "./claude.ts";
 import { findPrograms, hiddenFolders } from "./programs.ts";
-import { createRepo, type StartingRepo } from "./project.ts";
+import { applyPatch, createRepo, type StartingRepo } from "./project.ts";
 import type { Arm } from "./run-case.ts";
 
 export type RunSetup = {
@@ -137,11 +137,16 @@ export async function setUpRun(
   };
 }
 
-/** Creates the project's repo with the sandbox switched on, and returns its only commit. */
+/**
+ * Creates the project's repo with the sandbox switched on and the case's change in it, and returns
+ * its only commit.
+ */
 export async function prepareRepo(repo: string, labCase: StartingRepo): Promise<string> {
   const firstCommit = await createRepo(repo, labCase);
   mkdirSync(join(repo, ".claude"), { recursive: true });
   writeFileSync(join(repo, ".claude/settings.json"), JSON.stringify(REPO_SETTINGS));
+  const { change, directory } = labCase;
+  if (change !== undefined) await applyPatch(repo, join(directory, change));
   return firstCommit;
 }
 

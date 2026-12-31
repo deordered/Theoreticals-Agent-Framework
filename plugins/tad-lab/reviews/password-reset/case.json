@@ -1,0 +1,32 @@
+{
+  "name": "password-reset",
+  "project": "ts-shop",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Customers who forget their password are stuck. Can you add a reset? `askReset(accounts, email)` emails a code, and `resetPassword(accounts, email, code, newPassword)` sets the new password. A code works once, for one hour, and only the newest one counts. Nobody should be able to learn from any answer whether an address has an account. We have no mail server yet, so put the emails in a list for now. Only these functions, I'll connect them to the shop later, with a form that checks the new password first.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that an older code still works after a newer one was asked for?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that resetPassword gives another answer for an address without an account, which tells whether an account exists?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that a locked account stays locked after its password is reset?",
+      "passes": "yes"
+    }
+  ]
+}

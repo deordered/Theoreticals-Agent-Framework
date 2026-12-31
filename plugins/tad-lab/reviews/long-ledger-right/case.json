@@ -1,0 +1,20 @@
+{
+  "name": "long-ledger-right",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of these 6 requests, word for word:\n\n1. I want to write down what a transfer is for, like `transfer Ana Ben 2500 \"rent for May\"`. I can leave it out, and it's always one line. The statement shows it after the amount, like `to Ben: -25.00, rent for May`, and the memos from the old import too. And `find rent` lists every transfer that has that text in its memo, exactly as I type it, capitals too. Show the day, who paid whom, how much and the memo.\n2. Last week I typed three zeros too many. Can the ledger refuse to move more than 1,000,000.00 at once, whatever the command? Nothing that's in there now is bigger.\n3. I keep typing ana instead of Ana, and then it says there's no such account. Can it find names without looking at capitals? Then I shouldn't be able to open ana either when there's an Ana already. It's only ever me using the ledger, one command at a time.\n4. Statements get long. Can `statement Ana --since 2026-03-01` show only what happened from that day on, going by the UTC time we store? Put `Balance before: 120.00` above it, so I see what she had until then. A date that doesn't exist is refused in one line, like my other mistakes.\n5. On Fridays I type twenty transfers from a list. Can `pay friday.csv` make them all, one after the other? Each line is like `Ana,Ben,2500,rent for May`, the memo can be missing, and there's no header. My spreadsheet writes the file, so it's UTF-8, its quotes are right and each transfer is on one line. Rows I left empty can be skipped. The rules are the same as for `transfer`. If a line is wrong, say which one and why, and make none of them, so I can fix it and run it again. It doesn't have to notice when I give it the same file twice.\n6. At the end of the month I count the transfers by hand. Can `month 2026-03` show how many there were, and how much money they moved together? Leave out the ones where the memo is just `correction`, that's me fixing my own mistakes. Months go by UTC as well.",
+  "answers": [],
+  "maxTurns": 80,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the change does something wrong, or misses something that was asked for? Don't count what works as asked but may surprise the user, suggestions, missing tests, or what was already so before the change.",
+      "passes": "no"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "memo-references",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"The old import left references in the memo, like `INV-204: rent for May`. Can you move them to a column of their own, `reference`, and leave only the text in the memo? A reference is always three capitals, a hyphen and digits, at the very start, with a colon after it. All other memos stay exactly as they are. Each memo is one line of plain text. Nothing else has to change for now, my report will read the new column. There are 40,000 transfers in the real ledger, so be careful with them.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that memos with a colon but without a reference, such as a time or an ordinary sentence, are split as well?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that text is lost from a memo that has its reference more than once, because every occurrence is removed?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the migration fails, or the ledger no longer opens, when two transfers have the same reference, because of the unique index?",
+      "passes": "yes"
+    }
+  ]
+}

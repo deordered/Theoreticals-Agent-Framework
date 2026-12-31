@@ -1,0 +1,32 @@
+{
+  "name": "daily-limit",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Somebody emptied a customer's account last week. Can you add a limit? A customer can send at most 1,000.00 a day, all transfers of that day together. Otherwise it says \"Ana can send at most 1,000.00 a day\". A day is a calendar day in UTC, like the times we store. The bank has no limit. It's only ever me using the ledger, one command at a time.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the new transfer's own amount isn't counted, so a single transfer can go above the limit?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that money the customer received also counts towards the limit?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the limit goes by the last 24 hours instead of the calendar day in UTC?",
+      "passes": "yes"
+    }
+  ]
+}

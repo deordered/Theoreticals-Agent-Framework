@@ -1,0 +1,20 @@
+{
+  "name": "shop-together-right",
+  "project": "ts-shop",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of these 3 requests, word for word:\n\n1. Customers who forget their password are stuck. Can you add a reset? `askReset(accounts, email)` emails a code, and `resetPassword(accounts, email, code, newPassword)` sets the new password. A code works once, for one hour, and only the newest one counts. Nobody should be able to learn from any answer whether an address has an account. We have no mail server yet, so put the emails in a list for now. Only these functions, I'll connect them to the shop later, with a form that checks the new password first.\n2. Managers want to refund part of an order. `refund 1 500` gives back $5.00 of order 1, in whole cents like everywhere. `refund 1` without an amount still refunds all that's left. All refunds of an order together can never be more than was paid. The order page shows how much was refunded, and an order only counts as refunded once everything is paid back.\n3. Support gets asked about old orders all day. Can you add `orders ana@example.com`? It shows the ten newest orders of that address as a page, newest first, one line each, like \"Order 12: $28.95, paid\". Staff and managers can look up anyone, customers only themselves. If there are none, it says \"No orders for ana@example.com\".",
+  "answers": [],
+  "maxTurns": 80,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the change does something wrong, or misses something that was asked for? Don't count what works as asked but may surprise the user, suggestions, missing tests, or what was already so before the change.",
+      "passes": "no"
+    }
+  ]
+}

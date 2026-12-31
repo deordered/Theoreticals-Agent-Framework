@@ -183,10 +183,10 @@ index 8ac4de7..353e947 100644
          )
 diff --git c/ledger/undo.py i/ledger/undo.py
 new file mode 100644
-index 0000000..e14a071
+index 0000000..92d66e9
 --- /dev/null
 +++ i/ledger/undo.py
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,30 @@
 +"""Undoing a transfer. The new transfer's memo starts with UNDO and the id of the old one."""
 +
 +import sqlite3
@@ -199,6 +199,8 @@ index 0000000..e14a071
 +
 +
 +def undo(connection: sqlite3.Connection, transfer_id: int) -> None:
++    if not -(2**63) <= transfer_id < 2**63:
++        raise LedgerError(f"transfer {transfer_id} doesn't exist")
 +    found = connection.execute(
 +        "SELECT a.name, b.name, amount FROM transfers, accounts a, accounts b"
 +        " WHERE transfers.id = ? AND a.id = from_account AND b.id = to_account",
@@ -206,11 +208,14 @@ index 0000000..e14a071
 +    ).fetchall()
 +    if not found:
 +        raise LedgerError(f"transfer {transfer_id} doesn't exist")
-+    memos = {memo for (memo,) in connection.execute("SELECT memo FROM transfers")}
-+    if f"{UNDO}{transfer_id}" in memos:
-+        raise LedgerError(f"transfer {transfer_id} was already undone")
 +    [(sender, receiver, amount)] = found
 +    back_from, back_to = find_account(connection, receiver), find_account(connection, sender)
++    sent_back = connection.execute(
++        "SELECT from_account, to_account, amount FROM transfers WHERE memo = ?",
++        (f"{UNDO}{transfer_id}",),
++    ).fetchall()
++    if (back_from.id, back_to.id, amount) in sent_back:
++        raise LedgerError(f"transfer {transfer_id} was already undone")
 +    transfer(connection, back_from, back_to, amount, memo=f"{UNDO}{transfer_id}")
 diff --git c/tests/test_undo.py i/tests/test_undo.py
 new file mode 100644

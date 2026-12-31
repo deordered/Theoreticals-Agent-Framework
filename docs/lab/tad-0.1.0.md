@@ -22,6 +22,8 @@ TAD is a plugin for Claude Code. We gave Claude ten tasks with TAD and the same 
 | Middle time for all work | 26.9 s | 89.7 s |
 | Average cost per task | $0.19 | $0.60 |
 
+This page is about an old version. The README links to [the newest results](../../README.md#results).
+
 "All work" includes what comes after the answer. For TAD, that's the review in the background, repairs, and the commit.
 
 ## How we tested
@@ -196,4 +198,4 @@ The time until the answer leaves out what came after these replies, on both side
 | Runs | 20. All were valid, and none was replaced |
 | Total cost | $8.31: $1.88 for plain Claude, $5.98 for TAD, $0.45 for checking replies |
 
-[The full results](tad-0.1.0.json). The tasks and their checks are in [the cases folder](../../plugins/tad-lab/cases), and [TAD Lab](../../plugins/tad-lab/README.md) says how to run them yourself.
+[The full results](tad-0.1.0.json). The tasks and their checks are in [the cases folder as it was in TAD 0.1.2](https://github.com/deordered/Theoreticals-Agentic-Development/tree/62180f9d547082a9d94b674af5b45328746787de/plugins/tad-lab/cases), and [TAD Lab](../../plugins/tad-lab/README.md) says how to run them yourself.

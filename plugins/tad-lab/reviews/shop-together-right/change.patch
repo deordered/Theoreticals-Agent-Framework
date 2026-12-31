@@ -1,0 +1,361 @@
+diff --git a/README.md b/README.md
+index af54f61..422ea14 100644
+--- a/README.md
++++ b/README.md
+@@ -30,7 +30,9 @@ It reads one command per line, and everything it stores is gone when it stops:
+ | `sign-in ana@example.com ana-demo` | Signs in |
+ | `order` | Orders what is in the cart |
+ | `show 1` | Shows the page of order 1 |
+-| `refund 1` | Refunds order 1 |
++| `orders ana@example.com` | Shows the ten newest orders of an address |
++| `refund 1` | Refunds all that's left of order 1 |
++| `refund 1 500` | Refunds $5.00 of order 1 |
+ 
+ The demo accounts are Ana, a customer, Sol, who is staff, and Mia, a manager. Sol and Mia
+ sign in the same way as Ana.
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..9c6ddcf 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -8,10 +8,14 @@ export type Order = {
+   email: string;
+   items: Cart;
+   total: number;
++  /** What was paid back so far, in cents. */
++  refunded: number;
+   status: "paid" | "refunded";
+ };
+ export type Response = { status: 200 | 201; body: Order } | { status: 400 | 403 | 404 | 409 };
+ 
++const LISTED_ORDERS = 10;
++
+ const orders = new Map<number, Order>();
+ 
+ export function placeOrder(account: Account, cart: Cart): Response {
+@@ -27,6 +31,7 @@ export function placeOrder(account: Account, cart: Cart): Response {
+     email: account.email,
+     items: cart,
+     total: itemsTotal + shippingCost(itemsTotal),
++    refunded: 0,
+     status: "paid",
+   };
+   orders.set(order.id, order);
+@@ -40,7 +45,20 @@ export function getOrder(account: Account, id: number): Response {
+   return order && isAllowed ? { status: 200, body: order } : { status: 404 };
+ }
+ 
+-export function refundOrder(account: Account, id: number): Response {
++/** Pays back an amount in cents, or all that's left when there is none. */
++/** The newest orders of one address, newest first. */
++export function listOrders(
++  account: Account,
++  email: string,
++): { status: 200; body: Order[] } | { status: 403 } {
++  if (email !== account.email && !can(account.role, "view-any-order")) {
++    return { status: 403 };
++  }
++  const own = [...orders.values()].filter((order) => order.email === email);
++  return { status: 200, body: own.sort((a, b) => b.id - a.id).slice(0, LISTED_ORDERS) };
++}
++
++export function refundOrder(account: Account, id: number, wanted?: number): Response {
+   if (!can(account.role, "refund-order")) {
+     return { status: 403 };
+   }
+@@ -51,6 +69,14 @@ export function refundOrder(account: Account, id: number): Response {
+   if (order.status === "refunded") {
+     return { status: 409 };
+   }
+-  order.status = "refunded";
++  const left = order.total - order.refunded;
++  const amount = wanted ?? left;
++  if (!Number.isInteger(amount) || amount < 1 || amount > left) {
++    return { status: 400 };
++  }
++  order.refunded += amount;
++  if (order.refunded === order.total) {
++    order.status = "refunded";
++  }
+   return { status: 200, body: order };
+ }
+diff --git a/src/auth/accounts.ts b/src/auth/accounts.ts
+index 8f7bdc6..6e0eca2 100644
+--- a/src/auth/accounts.ts
++++ b/src/auth/accounts.ts
+@@ -14,6 +14,11 @@ export function createAccount(email: string, role: Role, password: string): Acco
+   return { email, role, salt, passwordHash: hashPassword(password, salt), failedSignIns: 0 };
+ }
+ 
++export function setPassword(account: Account, password: string): void {
++  account.salt = randomBytes(16).toString("hex");
++  account.passwordHash = hashPassword(password, account.salt);
++}
++
+ export function hasPassword(account: Account, password: string): boolean {
+   const given = Buffer.from(hashPassword(password, account.salt));
+   return timingSafeEqual(given, Buffer.from(account.passwordHash));
+diff --git a/src/auth/reset.ts b/src/auth/reset.ts
+new file mode 100644
+index 0000000..de88581
+--- /dev/null
++++ b/src/auth/reset.ts
+@@ -0,0 +1,42 @@
++/** Resetting a forgotten password with a code that is sent by email. */
++import { randomBytes } from "node:crypto";
++import type { Email } from "../emails/order-confirmation.ts";
++import { type Account, setPassword } from "./accounts.ts";
++
++const VALID_MS = 60 * 60 * 1000;
++
++type Reset = { code: string; expiresAt: number };
++
++/** The newest code of each address. */
++const resets = new Map<string, Reset>();
++
++/** Emails that a mail server will send later. */
++export const outbox: Email[] = [];
++
++/** Says the same whether or not the address has an account. */
++export function askReset(accounts: Account[], email: string, now = Date.now()): "sent" {
++  if (accounts.some((account) => account.email === email)) {
++    const code = randomBytes(16).toString("hex");
++    resets.set(email, { code, expiresAt: now + VALID_MS });
++    outbox.push({ to: email, subject: "Reset your password", text: `Your code is ${code}` });
++  }
++  return "sent";
++}
++
++export function resetPassword(
++  accounts: Account[],
++  email: string,
++  code: string,
++  newPassword: string,
++  now = Date.now(),
++): "reset" | "wrong-code" {
++  const account = accounts.find((known) => known.email === email);
++  const reset = resets.get(email);
++  if (!account || !reset || reset.code !== code || now >= reset.expiresAt) {
++    return "wrong-code";
++  }
++  resets.delete(email);
++  setPassword(account, newPassword);
++  account.failedSignIns = 0;
++  return "reset";
++}
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..0367030 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -7,6 +7,7 @@ export function renderOrderPage(order: Order, viewer: Account): string {
+   return [
+     `<h1>Order ${order.id}</h1>`,
+     `<p>Total: ${formatMoney(order.total)}</p>`,
++    ...(order.refunded > 0 ? [`<p>Refunded: ${formatMoney(order.refunded)}</p>`] : []),
+     `<p>Status: ${order.status}</p>`,
+     ...renderRefund(viewer),
+   ].join("\n");
+diff --git a/src/pages/orders-page.ts b/src/pages/orders-page.ts
+new file mode 100644
+index 0000000..dab5642
+--- /dev/null
++++ b/src/pages/orders-page.ts
+@@ -0,0 +1,22 @@
++import type { Order } from "../api/orders.ts";
++import { formatMoney } from "../money.ts";
++
++export function renderOrdersPage(email: string, orders: Order[]): string {
++  if (orders.length === 0) {
++    return `<h1>Orders</h1>\n<p>No orders for ${escapeHtml(email)}</p>`;
++  }
++  const lines = orders.map(
++    (order) => `<li>Order ${order.id}: ${formatMoney(order.total)}, ${order.status}</li>`,
++  );
++  return `<h1>Orders</h1>\n<ul>${lines.join("")}</ul>`;
++}
++
++/** The address comes from whoever typed it, so it mustn't become part of the page's code. */
++function escapeHtml(text: string): string {
++  return text
++    .replaceAll("&", "&amp;")
++    .replaceAll("<", "&lt;")
++    .replaceAll(">", "&gt;")
++    .replaceAll('"', "&quot;")
++    .replaceAll("'", "&#39;");
++}
+diff --git a/src/shop.ts b/src/shop.ts
+index 5afd0f1..2f85953 100644
+--- a/src/shop.ts
++++ b/src/shop.ts
+@@ -1,11 +1,12 @@
+ /** The shop as a program. It reads one command per line from its input. */
+ import { createInterface } from "node:readline";
+-import { getOrder, placeOrder, type Response, refundOrder } from "./api/orders.ts";
++import { getOrder, listOrders, placeOrder, type Response, refundOrder } from "./api/orders.ts";
+ import { type Account, createAccount } from "./auth/accounts.ts";
+ import { signIn } from "./auth/sign-in.ts";
+ import { addToCart, type Cart } from "./cart.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
++import { renderOrdersPage } from "./pages/orders-page.ts";
+ 
+ const accounts = [
+   createAccount("ana@example.com", "customer", "ana-demo"),
+@@ -36,12 +37,24 @@ function answer(command = "", first = "", second = ""): string {
+   if (command === "show") {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+   }
++  if (command === "orders") {
++    const response = listOrders(visitor, first);
++    return "body" in response
++      ? renderOrdersPage(first, response.body)
++      : `refused: ${response.status}`;
++  }
+   if (command === "refund") {
+-    return showResponse(refundOrder(visitor, Number(first)), visitor);
++    const amount = second === "" ? undefined : readCents(second);
++    return showResponse(refundOrder(visitor, Number(first), amount), visitor);
+   }
+   return `unknown command: ${command}`;
+ }
+ 
++/** Only digits, so that "5.00" isn't taken for five cents. */
++function readCents(text: string): number {
++  return /^\d+$/.test(text) ? Number(text) : Number.NaN;
++}
++
+ function visit(email: string, password: string): string {
+   const account = accounts.find((known) => known.email === email);
+   const result = account ? signIn(account, password) : "wrong-password";
+diff --git a/tests/orders.test.ts b/tests/orders.test.ts
+index 140f32c..75fc0c1 100644
+--- a/tests/orders.test.ts
++++ b/tests/orders.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { getOrder, placeOrder, refundOrder } from "../src/api/orders.ts";
++import { getOrder, listOrders, placeOrder, refundOrder } from "../src/api/orders.ts";
+ import { createAccount } from "../src/auth/accounts.ts";
+ import { orderConfirmation } from "../src/emails/order-confirmation.ts";
+ 
+@@ -30,12 +30,36 @@ test("hides an order from other customers", () => {
+   assert.equal(getOrder(stranger, placedOrder().id).status, 404);
+ });
+ 
++test("lists a customer's own orders, newest first", () => {
++  const [first, second] = [placedOrder(), placedOrder()];
++  const response = listOrders(customer, customer.email);
++  assert.ok("body" in response);
++  assert.deepEqual(response.body.slice(0, 2), [second, first]);
++});
++
++test("lets only staff and managers list the orders of others", () => {
++  assert.equal(listOrders(stranger, customer.email).status, 403);
++  assert.equal(listOrders(manager, customer.email).status, 200);
++});
++
+ test("lets a manager refund an order once", () => {
+   const { id } = placedOrder();
+   assert.equal(refundOrder(manager, id).status, 200);
+   assert.equal(refundOrder(manager, id).status, 409);
+ });
+ 
++test("refunds part of an order, and then the rest", () => {
++  const order = placedOrder();
++  assert.equal(refundOrder(manager, order.id, 500).status, 200);
++  assert.deepEqual([order.refunded, order.status], [500, "paid"]);
++  refundOrder(manager, order.id);
++  assert.deepEqual([order.refunded, order.status], [2895, "refunded"]);
++});
++
++test("refuses to refund more than was paid", () => {
++  assert.equal(refundOrder(manager, placedOrder().id, 2896).status, 400);
++});
++
+ test("doesn't let customers refund their own order", () => {
+   assert.equal(refundOrder(customer, placedOrder().id).status, 403);
+ });
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..6645546 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -4,12 +4,14 @@ import type { Order } from "../src/api/orders.ts";
+ import { createAccount } from "../src/auth/accounts.ts";
+ import { renderCartPage } from "../src/pages/cart-page.ts";
+ import { renderOrderPage } from "../src/pages/order-page.ts";
++import { renderOrdersPage } from "../src/pages/orders-page.ts";
+ 
+ const order: Order = {
+   id: 7,
+   email: "ana@example.com",
+   items: [{ productId: "mug", quantity: 1 }],
+   total: 1695,
++  refunded: 0,
+   status: "paid",
+ };
+ 
+@@ -23,6 +25,20 @@ test("says when the cart is empty", () => {
+   assert.match(renderCartPage([]), /Your cart is empty/);
+ });
+ 
++test("shows what was refunded", () => {
++  const customer = createAccount("ana@example.com", "customer", "correct horse");
++  assert.match(renderOrderPage({ ...order, refunded: 500 }, customer), /Refunded: \$5\.00/);
++});
++
++test("shows one line for each order", () => {
++  const page = renderOrdersPage(order.email, [order]);
++  assert.match(page, /<li>Order 7: \$16\.95, paid<\/li>/);
++});
++
++test("says when an address has no orders", () => {
++  assert.match(renderOrdersPage("ben@example.com", []), /No orders for ben@example\.com/);
++});
++
+ test("shows managers the refund button", () => {
+   const manager = createAccount("mia@example.com", "manager", "paper clip");
+   assert.match(renderOrderPage(order, manager), /<button name="refund">/);
+diff --git a/tests/reset.test.ts b/tests/reset.test.ts
+new file mode 100644
+index 0000000..98b2c14
+--- /dev/null
++++ b/tests/reset.test.ts
+@@ -0,0 +1,38 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { createAccount } from "../src/auth/accounts.ts";
++import { askReset, outbox, resetPassword } from "../src/auth/reset.ts";
++import { signIn } from "../src/auth/sign-in.ts";
++
++const HOUR = 60 * 60 * 1000;
++
++/** A customer who asked for a reset at time 0, and the code from the email. */
++function forgetful() {
++  const account = createAccount("ana@example.com", "customer", "correct horse");
++  askReset([account], account.email, 0);
++  const code = outbox.at(-1)?.text.split(" ").at(-1) ?? "";
++  return { account, accounts: [account], code };
++}
++
++test("sets a new password with the code from the email", () => {
++  const { account, accounts, code } = forgetful();
++  assert.equal(resetPassword(accounts, account.email, code, "battery staple", 1), "reset");
++  assert.equal(signIn(account, "battery staple"), "signed-in");
++});
++
++test("takes a code only once", () => {
++  const { account, accounts, code } = forgetful();
++  resetPassword(accounts, account.email, code, "battery staple", 1);
++  assert.equal(resetPassword(accounts, account.email, code, "paper clip", 2), "wrong-code");
++});
++
++test("refuses a code after an hour", () => {
++  const { account, accounts, code } = forgetful();
++  assert.equal(resetPassword(accounts, account.email, code, "new", HOUR), "wrong-code");
++});
++
++test("sends nothing to an address without an account, and says the same", () => {
++  const before = outbox.length;
++  assert.equal(askReset([], "ben@example.com"), "sent");
++  assert.equal(outbox.length, before);
++});

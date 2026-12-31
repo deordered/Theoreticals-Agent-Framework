@@ -24,7 +24,14 @@ npm ci
 npm run check
 ```
 
-`npm run check` runs the type checker, the linter and all tests. Without `bwrap`, run only the tests of the `tad` plugin: `node --test 'plugins/tad/tests/*.test.ts'`.
+`npm run check` runs the type checker, the linter and all tests. For one plugin's tests alone:
+
+| Command | Runs | When it's enough |
+|---|---|---|
+| `npm run test:tad` | TAD's tests, in under a minute | You changed only TAD's texts, or you have no `bwrap` |
+| `npm run test:lab` | Lab's tests, in several minutes | You changed only Lab or its cases |
+
+GitHub always runs TAD's tests. It runs Lab's when Lab, a case, TAD's code, the packages or the workflow changed.
 
 If `bwrap` can't start on Ubuntu, AppArmor may be blocking user namespaces. [The workflow](.github/workflows/check.yml) shows the setting that allows them. It loosens a protection of your whole computer, so decide for yourself.
 
@@ -37,7 +44,7 @@ To try your copy in Claude Code, start it with `claude --plugin-dir plugins/tad`
 | Code | TypeScript that Node runs as it is, without a build. Plain `sh` that also runs on macOS |
 | Packages | None at run time |
 | Tests | Written first and seen failing. One behaviour each. Real git in temporary folders |
-| The skill | `SKILL.md` stays under 755 words |
+| The skill | `SKILL.md` stays under 1,000 words |
 | Repos without `.claude/tad.json` | The guard does nothing there |
 | Claims | Only what Lab has measured |
 | Text | Plain words. No personal names, home paths or secrets |

@@ -153,7 +153,7 @@ for (const { title, limited, asked } of limits) {
     const { status, output } = await runTadLab(["calibrate", directory], command);
     assert.equal(calls().length, asked);
     assert.equal(status, 1);
-    assert.match(output, /^Stopped early, because your usage limit is reached\. Once it resets,/m);
+    assert.match(output, /^Stopped early, because your usage limit is reached/m);
   });
 }
 

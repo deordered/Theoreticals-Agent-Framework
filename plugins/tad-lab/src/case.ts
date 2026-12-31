@@ -34,6 +34,8 @@ export type LabCase = {
   projectsDirectory: string;
   name: string;
   project: (typeof PROJECTS)[number];
+  /** A patch in the case's folder. The repo has it uncommitted, as a change that's to be reviewed. */
+  change?: string;
   prompt: string;
   /**
    * The user's later messages. Each is sent in the same session, once Claude has finished the one
@@ -130,6 +132,7 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
   const fields = readFields({ path: "", value }, [
     "name",
     "project",
+    "change",
     "prompt",
     "followUps",
     "answers",
@@ -140,6 +143,7 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
   return {
     name: readText(fields.name),
     project: readChoice(fields.project, PROJECTS),
+    ...(fields.change.value !== undefined && { change: readText(fields.change) }),
     prompt: readText(fields.prompt),
     followUps: fields.followUps.value === undefined ? [] : readList(fields.followUps).map(readText),
     answers: readList(fields.answers).map(readAnswer),

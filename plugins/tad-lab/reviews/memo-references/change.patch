@@ -1,0 +1,46 @@
+diff --git a/migrations/002_references.sql b/migrations/002_references.sql
+new file mode 100644
+index 0000000..ebff968
+--- /dev/null
++++ b/migrations/002_references.sql
+@@ -0,0 +1,7 @@
++ALTER TABLE transfers ADD COLUMN reference TEXT;
++CREATE UNIQUE INDEX transfers_by_reference ON transfers (reference);
++
++UPDATE transfers
++SET reference = substr(memo, 1, instr(memo, ':') - 1),
++    memo = trim(replace(memo, substr(memo, 1, instr(memo, ':')), ''))
++WHERE memo LIKE '%:%';
+diff --git a/tests/test_references.py b/tests/test_references.py
+new file mode 100644
+index 0000000..72d47ad
+--- /dev/null
++++ b/tests/test_references.py
+@@ -0,0 +1,27 @@
++import sqlite3
++import unittest
++
++from ledger.database import MIGRATIONS, apply_migrations
++
++
++class ReferencesTest(unittest.TestCase):
++    def migrate(self, *memos):
++        """The reference and memo of each transfer, after the ledger they're in is brought up to date."""
++        connection = sqlite3.connect(":memory:")
++        self.addCleanup(connection.close)
++        connection.executescript((MIGRATIONS / "001_create.sql").read_text(encoding="utf-8"))
++        connection.execute("PRAGMA user_version = 1")
++        connection.execute("INSERT INTO accounts (name, kind) VALUES ('Ana', 'customer')")
++        connection.executemany(
++            "INSERT INTO transfers (from_account, to_account, amount, memo) VALUES (1, 2, 100, ?)",
++            [(memo,) for memo in memos],
++        )
++        connection.commit()
++        apply_migrations(connection)
++        return connection.execute("SELECT reference, memo FROM transfers ORDER BY id").fetchall()
++
++    def test_moves_a_reference_to_its_own_column(self):
++        self.assertEqual(self.migrate("INV-204: rent for May"), [("INV-204", "rent for May")])
++
++    def test_keeps_a_memo_without_a_reference(self):
++        self.assertEqual(self.migrate("rent for May", None), [(None, "rent for May"), (None, None)])

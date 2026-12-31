@@ -1,0 +1,72 @@
+diff --git a/README.md b/README.md
+index 5668096..00d88c5 100644
+--- a/README.md
++++ b/README.md
+@@ -3,6 +3,7 @@
+ A small bank ledger in Python, using only the standard library and SQLite.
+ 
+ It opens accounts, moves money between them, pays monthly interest and prints statements.
++A customer can send at most 1,000.00 a day.
+ Every amount is a whole number of cents. Interest is rounded to the nearest cent.
+ 
+     python3 -m ledger open Ana
+diff --git a/ledger/transfers.py b/ledger/transfers.py
+index 8ac4de7..6247ae9 100644
+--- a/ledger/transfers.py
++++ b/ledger/transfers.py
+@@ -4,6 +4,9 @@ import sqlite3
+ 
+ from ledger.accounts import Account, balance_of
+ from ledger.errors import LedgerError
++from ledger.money import format_money
++
++DAILY_LIMIT = 100_000  # What a customer can send in one day, in cents.
+ 
+ 
+ def transfer(
+@@ -16,8 +19,23 @@ def transfer(
+     # Only the bank itself may go below zero, because its money comes from outside the ledger.
+     if sender.kind == "customer" and balance_of(connection, sender) < amount:
+         raise LedgerError(f"{sender.name} doesn't have enough money")
++    if sender.kind == "customer" and sent_today(connection, sender) >= DAILY_LIMIT:
++        raise LedgerError(f"{sender.name} can send at most {format_money(DAILY_LIMIT)} a day")
+     with connection:
+         connection.execute(
+             "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
+             (sender.id, receiver.id, amount),
+         )
++
++
++def sent_today(connection: sqlite3.Connection, account: Account) -> int:
++    """What the account sent since midnight in UTC, which is how the database stores times."""
++    (sent,) = connection.execute(
++        """
++        SELECT coalesce(sum(amount), 0)
++        FROM transfers
++        WHERE ? IN (from_account, to_account) AND created_at > datetime('now', '-1 day')
++        """,
++        (account.id,),
++    ).fetchone()
++    return sent
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..1ea66ab 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -35,3 +35,17 @@ class TransfersTest(unittest.TestCase):
+     def test_refuses_the_same_account_twice(self):
+         with self.assertRaisesRegex(LedgerError, "two different accounts"):
+             transfer(self.connection, self.ana, self.ana, 1)
++
++    def test_stops_a_customer_at_the_daily_limit(self):
++        transfer(self.connection, self.bank, self.ana, 200_000)
++        with self.connection:
++            self.connection.execute("UPDATE transfers SET created_at = '2026-01-05 10:00:00'")
++        transfer(self.connection, self.ana, self.ben, 60_000)
++        transfer(self.connection, self.ana, self.ben, 40_000)
++        with self.assertRaisesRegex(LedgerError, "Ana can send at most 1,000.00 a day"):
++            transfer(self.connection, self.ana, self.ben, 1)
++
++    def test_has_no_limit_for_the_bank(self):
++        transfer(self.connection, self.bank, self.ana, 200_000)
++        transfer(self.connection, self.bank, self.ben, 200_000)
++        self.assertEqual(balance_of(self.connection, self.ben), 200_000)

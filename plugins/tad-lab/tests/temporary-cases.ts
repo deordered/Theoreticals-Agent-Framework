@@ -6,6 +6,7 @@ import { temporaryDirectory } from "./temporary-project.ts";
 
 export type CaseFiles = {
   prompt?: string;
+  change?: string;
   followUps?: unknown;
   whenAsked?: unknown;
   checks?: unknown[];
@@ -23,20 +24,29 @@ export function createPlugin(context: TestContext, manifest: object = { name: "e
   return plugin;
 }
 
+/** Makes a plugin with an agent called reviewer, and returns its folder. */
+export function createReviewer(context: TestContext, heading = "tools: Read, Bash"): string {
+  const plugin = createPlugin(context);
+  mkdirSync(join(plugin, "agents"));
+  const text = `---\nname: reviewer\n${heading}\n---\n\nFind what is wrong.\n`;
+  writeFileSync(join(plugin, "agents/reviewer.md"), text);
+  return plugin;
+}
+
 /** Makes one folder per case, and returns the folder that holds them. */
 export function createCases(context: TestContext, cases: Record<string, CaseFiles>): string {
   const all = join(temporaryDirectory(context), "cases");
   for (const [name, files] of Object.entries(cases)) {
     const { checks = [{ kind: "command", run: "true" }], examples = [], changes = {} } = files;
     const { prompt = "Do it", checkScript = "exit 0\n", prepareScript } = files;
-    const { followUps, whenAsked } = files;
+    const { change, followUps, whenAsked } = files;
     const directory = join(all, name);
     mkdirSync(join(directory, "changes"), { recursive: true });
     const basics = { name, project: "ts-shop", prompt, answers: [], maxTurns: 5, checks };
     // A field without a value stays out of the file.
     writeFileSync(
       join(directory, "case.json"),
-      JSON.stringify({ ...basics, followUps, whenAsked }),
+      JSON.stringify({ ...basics, change, followUps, whenAsked }),
     );
     writeFileSync(join(directory, "check.sh"), checkScript);
     if (prepareScript) writeFileSync(join(directory, "prepare.sh"), prepareScript);

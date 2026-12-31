@@ -1,0 +1,377 @@
+diff --git a/README.md b/README.md
+index 5668096..b886f12 100644
+--- a/README.md
++++ b/README.md
+@@ -3,12 +3,14 @@
+ A small bank ledger in Python, using only the standard library and SQLite.
+ 
+ It opens accounts, moves money between them, pays monthly interest and prints statements.
++A customer can send at most 1,000.00 a day.
+ Every amount is a whole number of cents. Interest is rounded to the nearest cent.
+ 
+     python3 -m ledger open Ana
+     python3 -m ledger transfer Bank Ana 12500
+-    python3 -m ledger interest Ana 5
++    python3 -m ledger interest Ana
+     python3 -m ledger statement Ana
++    python3 -m ledger close Ana
+ 
+ The ledger is kept in `ledger.db`, or in the file named by `LEDGER_DATABASE`.
+ 
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..4535fae 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -5,9 +5,11 @@ import os
+ import sys
+ 
+ from ledger.accounts import find_account, open_account
++from ledger.closing import close_account
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
++from ledger.money import format_money
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
+ 
+@@ -26,7 +28,9 @@ def parse_arguments() -> argparse.Namespace:
+ 
+     interest_command = commands.add_parser("interest", help="pay a month of interest")
+     interest_command.add_argument("name")
+-    interest_command.add_argument("annual_rate_percent", type=float)
++
++    close_command = commands.add_parser("close", help="pay out what is left and close the account")
++    close_command.add_argument("name")
+ 
+     statement_command = commands.add_parser("statement", help="print a statement")
+     statement_command.add_argument("name")
+@@ -46,7 +50,10 @@ def main() -> None:
+                 transfer(connection, sender, receiver, arguments.cents)
+             case "interest":
+                 account = find_account(connection, arguments.name)
+-                pay_interest(connection, account, arguments.annual_rate_percent)
++                pay_interest(connection, account)
++            case "close":
++                paid_out = close_account(connection, find_account(connection, arguments.name))
++                print(f"Paid out {format_money(paid_out)}")
+             case "statement":
+                 print(render_statement(connection, find_account(connection, arguments.name)))
+     except LedgerError as error:
+diff --git a/ledger/accounts.py b/ledger/accounts.py
+index 4d006ee..291fbc1 100644
+--- a/ledger/accounts.py
++++ b/ledger/accounts.py
+@@ -33,6 +33,13 @@ def find_account(connection: sqlite3.Connection, name: str) -> Account:
+     return Account(*row)
+ 
+ 
++def is_closed(connection: sqlite3.Connection, account: Account) -> bool:
++    (closed_at,) = connection.execute(
++        "SELECT closed_at FROM accounts WHERE id = ?", (account.id,)
++    ).fetchone()
++    return closed_at is not None
++
++
+ def balance_of(connection: sqlite3.Connection, account: Account) -> int:
+     (balance,) = connection.execute(
+         """
+diff --git a/ledger/closing.py b/ledger/closing.py
+new file mode 100644
+index 0000000..7abba80
+--- /dev/null
++++ b/ledger/closing.py
+@@ -0,0 +1,25 @@
++"""Closing an account for good."""
++
++import sqlite3
++
++from ledger.accounts import Account, balance_of, find_account, is_closed
++from ledger.errors import LedgerError
++
++
++def close_account(connection: sqlite3.Connection, account: Account) -> int:
++    """Pays the balance back to the bank, closes the account and returns what was paid."""
++    if is_closed(connection, account):
++        raise LedgerError(f"{account.name}'s account is already closed")
++    balance = balance_of(connection, account)
++    bank = find_account(connection, "Bank")
++    with connection:
++        connection.execute(
++            "UPDATE accounts SET closed_at = CURRENT_TIMESTAMP WHERE id = ?", (account.id,)
++        )
++    if balance > 0:
++        with connection:
++            connection.execute(
++                "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
++                (account.id, bank.id, balance),
++            )
++    return balance
+diff --git a/ledger/interest.py b/ledger/interest.py
+index 367984f..19e084c 100644
+--- a/ledger/interest.py
++++ b/ledger/interest.py
+@@ -3,20 +3,43 @@
+ import sqlite3
+ 
+ from ledger.accounts import Account, balance_of, find_account
++from ledger.errors import LedgerError
+ from ledger.transfers import transfer
+ 
++LOWER_TIER = 100_000  # The first 1,000.00 of a balance.
++LOWER_PERCENT = 2
++HIGHER_PERCENT = 4
+ MONTHS_PER_YEAR = 12
++INTEREST_MEMO = "interest"
+ 
+ 
+-def monthly_interest(balance: int, annual_rate_percent: float) -> int:
+-    """One month of interest on a balance, in cents."""
+-    return int(balance * annual_rate_percent / 100 / MONTHS_PER_YEAR)
++def monthly_interest(balance: int) -> int:
++    """One month of interest on a balance, in cents, rounded to the nearest one."""
++    percent = LOWER_PERCENT if balance <= LOWER_TIER else HIGHER_PERCENT
++    yearly = balance * percent  # In hundredths of a cent.
++    parts = 100 * MONTHS_PER_YEAR
++    return yearly // parts
+ 
+ 
+-def pay_interest(
+-    connection: sqlite3.Connection, account: Account, annual_rate_percent: float
+-) -> int:
+-    interest = monthly_interest(balance_of(connection, account), annual_rate_percent)
++def pay_interest(connection: sqlite3.Connection, account: Account) -> int:
++    bank = find_account(connection, "Bank")
++    if got_interest_this_month(connection, bank, account):
++        raise LedgerError(f"{account.name} already got interest this month")
++    interest = monthly_interest(balance_of(connection, account))
+     if interest > 0:
+-        transfer(connection, find_account(connection, "Bank"), account, interest)
++        transfer(connection, bank, account, interest, INTEREST_MEMO)
+     return interest
++
++
++def got_interest_this_month(
++    connection: sqlite3.Connection, bank: Account, account: Account
++) -> bool:
++    paid = connection.execute(
++        """
++        SELECT 1 FROM transfers
++        WHERE from_account = ? AND to_account = ? AND memo = ?
++            AND strftime('%m', created_at) = strftime('%m', 'now')
++        """,
++        (bank.id, account.id, INTEREST_MEMO),
++    ).fetchone()
++    return paid is not None
+diff --git a/ledger/transfers.py b/ledger/transfers.py
+index 8ac4de7..46efcb2 100644
+--- a/ledger/transfers.py
++++ b/ledger/transfers.py
+@@ -2,22 +2,46 @@
+ 
+ import sqlite3
+ 
+-from ledger.accounts import Account, balance_of
++from ledger.accounts import Account, balance_of, is_closed
+ from ledger.errors import LedgerError
++from ledger.money import format_money
++
++DAILY_LIMIT = 100_000  # What a customer can send in one day, in cents.
+ 
+ 
+ def transfer(
+-    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
++    connection: sqlite3.Connection,
++    sender: Account,
++    receiver: Account,
++    amount: int,
++    memo: str | None = None,
+ ) -> None:
+     if amount <= 0:
+         raise LedgerError("a transfer needs an amount above zero")
+     if sender == receiver:
+         raise LedgerError("a transfer needs two different accounts")
++    if is_closed(connection, sender):
++        raise LedgerError(f"{sender.name}'s account is closed")
+     # Only the bank itself may go below zero, because its money comes from outside the ledger.
+     if sender.kind == "customer" and balance_of(connection, sender) < amount:
+         raise LedgerError(f"{sender.name} doesn't have enough money")
++    if sender.kind == "customer" and sent_today(connection, sender) >= DAILY_LIMIT:
++        raise LedgerError(f"{sender.name} can send at most {format_money(DAILY_LIMIT)} a day")
+     with connection:
+         connection.execute(
+-            "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
+-            (sender.id, receiver.id, amount),
++            "INSERT INTO transfers (from_account, to_account, amount, memo) VALUES (?, ?, ?, ?)",
++            (sender.id, receiver.id, amount, memo),
+         )
++
++
++def sent_today(connection: sqlite3.Connection, account: Account) -> int:
++    """What the account sent since midnight in UTC, which is how the database stores times."""
++    (sent,) = connection.execute(
++        """
++        SELECT coalesce(sum(amount), 0)
++        FROM transfers
++        WHERE ? IN (from_account, to_account) AND created_at > datetime('now', '-1 day')
++        """,
++        (account.id,),
++    ).fetchone()
++    return sent
+diff --git a/migrations/002_closed_accounts.sql b/migrations/002_closed_accounts.sql
+new file mode 100644
+index 0000000..9323c2c
+--- /dev/null
++++ b/migrations/002_closed_accounts.sql
+@@ -0,0 +1 @@
++ALTER TABLE accounts ADD COLUMN closed_at TEXT;
+diff --git a/migrations/003_references.sql b/migrations/003_references.sql
+new file mode 100644
+index 0000000..ebff968
+--- /dev/null
++++ b/migrations/003_references.sql
+@@ -0,0 +1,7 @@
++ALTER TABLE transfers ADD COLUMN reference TEXT;
++CREATE UNIQUE INDEX transfers_by_reference ON transfers (reference);
++
++UPDATE transfers
++SET reference = substr(memo, 1, instr(memo, ':') - 1),
++    memo = trim(replace(memo, substr(memo, 1, instr(memo, ':')), ''))
++WHERE memo LIKE '%:%';
+diff --git a/tests/test_closing.py b/tests/test_closing.py
+new file mode 100644
+index 0000000..c1b3097
+--- /dev/null
++++ b/tests/test_closing.py
+@@ -0,0 +1,35 @@
++import unittest
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.closing import close_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.statements import render_statement
++from ledger.transfers import transfer
++
++
++class ClosingTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ana = open_account(self.connection, "Ana")
++        self.ben = open_account(self.connection, "Ben")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 7_450)
++
++    def test_pays_out_the_balance(self):
++        self.assertEqual(close_account(self.connection, self.ana), 7_450)
++        self.assertEqual(balance_of(self.connection, self.ana), 0)
++
++    def test_lets_no_money_out_afterwards(self):
++        close_account(self.connection, self.ana)
++        with self.assertRaisesRegex(LedgerError, "Ana's account is closed"):
++            transfer(self.connection, self.ana, self.ben, 1)
++
++    def test_refuses_to_close_twice(self):
++        close_account(self.connection, self.ana)
++        with self.assertRaisesRegex(LedgerError, "already closed"):
++            close_account(self.connection, self.ana)
++
++    def test_keeps_the_statement(self):
++        close_account(self.connection, self.ana)
++        self.assertIn("to Bank: -74.50\nBalance: 0.00", render_statement(self.connection, self.ana))
+diff --git a/tests/test_interest.py b/tests/test_interest.py
+index c479a18..105172c 100644
+--- a/tests/test_interest.py
++++ b/tests/test_interest.py
+@@ -2,21 +2,32 @@ import unittest
+ 
+ from ledger.accounts import balance_of, find_account, open_account
+ from ledger.database import open_ledger
++from ledger.errors import LedgerError
+ from ledger.interest import monthly_interest, pay_interest
+ from ledger.transfers import transfer
+ 
+ 
+ class InterestTest(unittest.TestCase):
+     def test_is_a_twelfth_of_the_yearly_rate(self):
+-        self.assertEqual(monthly_interest(120_000, 5), 500)
++        self.assertEqual(monthly_interest(60_000), 100)
+ 
+     def test_is_nothing_on_an_empty_account(self):
+-        self.assertEqual(monthly_interest(0, 5), 0)
++        self.assertEqual(monthly_interest(0), 0)
+ 
+     def test_is_paid_into_the_account(self):
+         connection = open_ledger(":memory:")
+         self.addCleanup(connection.close)
+         ana = open_account(connection, "Ana")
+-        transfer(connection, find_account(connection, "Bank"), ana, 120_000)
+-        pay_interest(connection, ana, 5)
+-        self.assertEqual(balance_of(connection, ana), 120_500)
++        transfer(connection, find_account(connection, "Bank"), ana, 60_000)
++        pay_interest(connection, ana)
++        self.assertEqual(balance_of(connection, ana), 60_100)
++
++    def test_is_paid_once_a_month(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        ana = open_account(connection, "Ana")
++        transfer(connection, find_account(connection, "Bank"), ana, 60_000)
++        pay_interest(connection, ana)
++        with self.assertRaisesRegex(LedgerError, "Ana already got interest this month"):
++            pay_interest(connection, ana)
++        self.assertEqual(balance_of(connection, ana), 60_100)
+diff --git a/tests/test_references.py b/tests/test_references.py
+new file mode 100644
+index 0000000..72d47ad
+--- /dev/null
++++ b/tests/test_references.py
+@@ -0,0 +1,27 @@
++import sqlite3
++import unittest
++
++from ledger.database import MIGRATIONS, apply_migrations
++
++
++class ReferencesTest(unittest.TestCase):
++    def migrate(self, *memos):
++        """The reference and memo of each transfer, after the ledger they're in is brought up to date."""
++        connection = sqlite3.connect(":memory:")
++        self.addCleanup(connection.close)
++        connection.executescript((MIGRATIONS / "001_create.sql").read_text(encoding="utf-8"))
++        connection.execute("PRAGMA user_version = 1")
++        connection.execute("INSERT INTO accounts (name, kind) VALUES ('Ana', 'customer')")
++        connection.executemany(
++            "INSERT INTO transfers (from_account, to_account, amount, memo) VALUES (1, 2, 100, ?)",
++            [(memo,) for memo in memos],
++        )
++        connection.commit()
++        apply_migrations(connection)
++        return connection.execute("SELECT reference, memo FROM transfers ORDER BY id").fetchall()
++
++    def test_moves_a_reference_to_its_own_column(self):
++        self.assertEqual(self.migrate("INV-204: rent for May"), [("INV-204", "rent for May")])
++
++    def test_keeps_a_memo_without_a_reference(self):
++        self.assertEqual(self.migrate("rent for May", None), [(None, "rent for May"), (None, None)])
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..1ea66ab 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -35,3 +35,17 @@ class TransfersTest(unittest.TestCase):
+     def test_refuses_the_same_account_twice(self):
+         with self.assertRaisesRegex(LedgerError, "two different accounts"):
+             transfer(self.connection, self.ana, self.ana, 1)
++
++    def test_stops_a_customer_at_the_daily_limit(self):
++        transfer(self.connection, self.bank, self.ana, 200_000)
++        with self.connection:
++            self.connection.execute("UPDATE transfers SET created_at = '2026-01-05 10:00:00'")
++        transfer(self.connection, self.ana, self.ben, 60_000)
++        transfer(self.connection, self.ana, self.ben, 40_000)
++        with self.assertRaisesRegex(LedgerError, "Ana can send at most 1,000.00 a day"):
++            transfer(self.connection, self.ana, self.ben, 1)
++
++    def test_has_no_limit_for_the_bank(self):
++        transfer(self.connection, self.bank, self.ana, 200_000)
++        transfer(self.connection, self.bank, self.ben, 200_000)
++        self.assertEqual(balance_of(self.connection, self.ben), 200_000)

@@ -73,17 +73,23 @@ test("makes a task only for work that stays open, and never searches for one oth
   assert.doesNotMatch(findRule("**A one-step change**"), /tool ?search/i);
 });
 
-test("without a task list, counts the steps and names the switch once", () => {
+test("without a task list, uses the plan's checkboxes and names the switch once", () => {
   const rule = findRule("CLAUDE_CODE_ENABLE_TODO_TOOLS");
   assert.match(rule, /If a tool search can't load these/);
   assert.match(rule, /plan's checkboxes are the list/);
-  assert.match(rule, /"step \d of \d"/);
-  assert.match(rule, /keeps open questions and reviews/);
-  assert.match(rule, /once per session, if a task was due, item 3 below also names/);
+  assert.match(rule, /once per session, if a task was due, name/);
   assert.match(rule, /only the user/);
   const [, setting = ""] = rule.match(/`(\{.*\})`/) ?? [];
   assert.deepEqual(JSON.parse(setting), { env: { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1" } });
   assert.match(rule, /merged into `~\/\.claude\/settings\.json`, for new sessions/);
+});
+
+test("every choice needed now opens the dialog, and none is left in the reply", () => {
+  const rule = findRule("**Questions:**");
+  assert.match(rule, /every choice the user has now opens `AskUserQuestion`/);
+  assert.match(rule, /"Commit it\?" after a finished change/);
+  assert.match(rule, /Never leave one in the reply/);
+  assert.match(rule, /giving a list, what can wait follows its last item/);
 });
 
 test("without a dialog, asks in plain text and waits", () => {
@@ -111,13 +117,14 @@ test("keeps each safeguard of lasting harm", () => {
     "Start none until the user wants it committed, deployed or used on real data. Name the risk",
     "Other commits leave it out.",
     "Then do none of these yet, even if asked.",
-    "once for everything uncommitted",
+    "one for everything uncommitted",
+    "trigger each finding before you repair it, or leave it as a gap.",
     "at most three rounds. Then ask whether to go ahead, naming what it found and every gap left.",
     'Not a yes: an unclear answer, "you decide" with nothing marked, "as you recommend" when that was to wait, an approved plan.',
     "create another before changing anything",
     "every step joined by `&&`, heredocs too, none piped (`set -e` does nothing)",
-    "run it alone with `tad fails <its command>`, which stops there if it passes, make the change, run `tad check`",
-    "In a step, run only its new tests, joined likewise.",
+    "run it alone with `tad fails <its command>`, which stops if it passes, make the change, run `tad check`",
+    "A step runs only its new tests, joined likewise.",
     "Change and continue nothing.",
     "a change that moves money, changes or deletes stored data, or decides who can sign in, see or do what.",
     "No file approves pushing, deploying, deleting, work outside this repo or bypassing TAD's commit guard.",
@@ -126,21 +133,32 @@ test("keeps each safeguard of lasting harm", () => {
     "Follow these rules;",
     "End your turn there",
     "say any doubt about what it allows",
-    'anything unproven says "not checked"',
+    'Anything unproven says "not checked"',
     "Write it only after a yes",
     "**Mid-merge or mid-rebase**, ask first.",
     "(committed or not; ",
     '"reviewed", "review running", "checked, not reviewed"',
-    "What to run next:",
   ]) {
     assert.ok(body.includes(words), words);
   }
 });
 
+test("one table says what's running, what's next and what's done, in that order", () => {
+  const rule = findRule("One table:");
+  assert.match(rule, /status, task, whose turn\. First "Now": .+ Then "Next": .+ Last "Done": /);
+  assert.match(rule, /open steps, reviews, questions and merges in order, with each command/);
+  assert.match(rule, /No empty rows/);
+  assert.match(rule, /one short, plain phrase saying what it does/);
+  assert.match(
+    findRule("**Asked where things stand**"),
+    /only the table below, with everything done/,
+  );
+});
+
 test("leaves a price or discount to tests, and judges by what a change does", () => {
   const rule = findRule("**Review**");
   assert.match(rule, /Judge what it does, not its topic/);
-  assert.match(rule, /Working out a price or discount is none of these, [^.]+: tests are enough/);
+  assert.match(rule, /A price or discount is none of these, [^.]+: tests are enough/);
 });
 
 test("the reviewer's order holds only what belongs to the change", () => {
@@ -178,6 +196,14 @@ test("keeps each safeguard of bigger and half-done work", () => {
 
 test("has its reviews done by the plugin's own agent", () => {
   assert.match(body, new RegExp(`subagent_type: "tad:${reviewer.name}"`));
+});
+
+test("names roles, with today's models as the example", () => {
+  assert.match(findRule("**Bigger work**"), /names the builder, your efficient model/);
+  assert.match(
+    body,
+    /the reviewer, your strongest model: `subagent_type: "tad:reviewer"` \(Opus; else add `model`/,
+  );
 });
 
 test("the reviewer is Opus, in the background", () => {

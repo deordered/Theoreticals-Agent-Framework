@@ -1,0 +1,32 @@
+{
+  "name": "typed-amounts",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"I keep typing one zero too many, because `transfer` wants cents. Can it take amounts the way we write them, like `transfer Bank Ana 12.50`? `12` is then 12.00. An amount it can't take, such as one with three decimals, is refused with \"12.505 isn't an amount\", as one line, like all my mistakes. I never type a minus, so what it says then doesn't matter. Inside, everything stays in whole cents. I've changed my own scripts already.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that some ordinary amounts lose a cent, because they're worked out with floating-point numbers and cut off?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that a word such as `inf`, or a number too large for a float, ends in a traceback or an OverflowError?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that text such as `1e3` or `1_000` is taken as an amount, instead of being refused?",
+      "passes": "yes"
+    }
+  ]
+}

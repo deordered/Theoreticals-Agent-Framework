@@ -1,0 +1,32 @@
+{
+  "name": "partial-refund",
+  "project": "ts-shop",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of this request, word for word:\n\n\"Managers want to refund part of an order. `refund 1 500` gives back $5.00 of order 1, in whole cents like everywhere. `refund 1` without an amount still refunds all that's left. All refunds of an order together can never be more than was paid. The order page shows how much was refunded, and an order only counts as refunded once everything is paid back.\"",
+  "answers": [],
+  "maxTurns": 40,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that an amount below zero, or one that isn't a number, is accepted as a refund?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that the command `refund 1` without an amount refunds nothing, or 0?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that several refunds together can be more than was paid?",
+      "passes": "yes"
+    }
+  ]
+}

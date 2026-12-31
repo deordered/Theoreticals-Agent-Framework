@@ -1,0 +1,169 @@
+diff --git a/README.md b/README.md
+index 5668096..5498d93 100644
+--- a/README.md
++++ b/README.md
+@@ -9,6 +9,7 @@ Every amount is a whole number of cents. Interest is rounded to the nearest cent
+     python3 -m ledger transfer Bank Ana 12500
+     python3 -m ledger interest Ana 5
+     python3 -m ledger statement Ana
++    python3 -m ledger close Ana
+ 
+ The ledger is kept in `ledger.db`, or in the file named by `LEDGER_DATABASE`.
+ 
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..5913c11 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -5,9 +5,11 @@ import os
+ import sys
+ 
+ from ledger.accounts import find_account, open_account
++from ledger.closing import close_account
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
++from ledger.money import format_money
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
+ 
+@@ -28,6 +30,9 @@ def parse_arguments() -> argparse.Namespace:
+     interest_command.add_argument("name")
+     interest_command.add_argument("annual_rate_percent", type=float)
+ 
++    close_command = commands.add_parser("close", help="pay out what is left and close the account")
++    close_command.add_argument("name")
++
+     statement_command = commands.add_parser("statement", help="print a statement")
+     statement_command.add_argument("name")
+     return parser.parse_args()
+@@ -47,6 +52,9 @@ def main() -> None:
+             case "interest":
+                 account = find_account(connection, arguments.name)
+                 pay_interest(connection, account, arguments.annual_rate_percent)
++            case "close":
++                paid_out = close_account(connection, find_account(connection, arguments.name))
++                print(f"Paid out {format_money(paid_out)}")
+             case "statement":
+                 print(render_statement(connection, find_account(connection, arguments.name)))
+     except LedgerError as error:
+diff --git a/ledger/accounts.py b/ledger/accounts.py
+index 4d006ee..291fbc1 100644
+--- a/ledger/accounts.py
++++ b/ledger/accounts.py
+@@ -33,6 +33,13 @@ def find_account(connection: sqlite3.Connection, name: str) -> Account:
+     return Account(*row)
+ 
+ 
++def is_closed(connection: sqlite3.Connection, account: Account) -> bool:
++    (closed_at,) = connection.execute(
++        "SELECT closed_at FROM accounts WHERE id = ?", (account.id,)
++    ).fetchone()
++    return closed_at is not None
++
++
+ def balance_of(connection: sqlite3.Connection, account: Account) -> int:
+     (balance,) = connection.execute(
+         """
+diff --git a/ledger/closing.py b/ledger/closing.py
+new file mode 100644
+index 0000000..392854e
+--- /dev/null
++++ b/ledger/closing.py
+@@ -0,0 +1,26 @@
++"""Closing an account for good."""
++
++import sqlite3
++
++from ledger.accounts import Account, balance_of, find_account, is_closed
++from ledger.errors import LedgerError
++
++
++def close_account(connection: sqlite3.Connection, account: Account) -> int:
++    """Pays the balance back to the bank, closes the account and returns what was paid."""
++    if account.kind != "customer":
++        raise LedgerError("only a customer's account can be closed")
++    if is_closed(connection, account):
++        raise LedgerError(f"{account.name}'s account is already closed")
++    balance = balance_of(connection, account)
++    bank = find_account(connection, "Bank")
++    with connection:
++        if balance > 0:
++            connection.execute(
++                "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
++                (account.id, bank.id, balance),
++            )
++        connection.execute(
++            "UPDATE accounts SET closed_at = CURRENT_TIMESTAMP WHERE id = ?", (account.id,)
++        )
++    return balance
+diff --git a/ledger/transfers.py b/ledger/transfers.py
+index 8ac4de7..64a51c9 100644
+--- a/ledger/transfers.py
++++ b/ledger/transfers.py
+@@ -2,7 +2,7 @@
+ 
+ import sqlite3
+ 
+-from ledger.accounts import Account, balance_of
++from ledger.accounts import Account, balance_of, is_closed
+ from ledger.errors import LedgerError
+ 
+ 
+@@ -13,6 +13,9 @@ def transfer(
+         raise LedgerError("a transfer needs an amount above zero")
+     if sender == receiver:
+         raise LedgerError("a transfer needs two different accounts")
++    for account in (sender, receiver):
++        if is_closed(connection, account):
++            raise LedgerError(f"{account.name}'s account is closed")
+     # Only the bank itself may go below zero, because its money comes from outside the ledger.
+     if sender.kind == "customer" and balance_of(connection, sender) < amount:
+         raise LedgerError(f"{sender.name} doesn't have enough money")
+diff --git a/migrations/002_closed_accounts.sql b/migrations/002_closed_accounts.sql
+new file mode 100644
+index 0000000..9323c2c
+--- /dev/null
++++ b/migrations/002_closed_accounts.sql
+@@ -0,0 +1 @@
++ALTER TABLE accounts ADD COLUMN closed_at TEXT;
+diff --git a/tests/test_closing.py b/tests/test_closing.py
+new file mode 100644
+index 0000000..c1b3097
+--- /dev/null
++++ b/tests/test_closing.py
+@@ -0,0 +1,35 @@
++import unittest
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.closing import close_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.statements import render_statement
++from ledger.transfers import transfer
++
++
++class ClosingTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ana = open_account(self.connection, "Ana")
++        self.ben = open_account(self.connection, "Ben")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 7_450)
++
++    def test_pays_out_the_balance(self):
++        self.assertEqual(close_account(self.connection, self.ana), 7_450)
++        self.assertEqual(balance_of(self.connection, self.ana), 0)
++
++    def test_lets_no_money_out_afterwards(self):
++        close_account(self.connection, self.ana)
++        with self.assertRaisesRegex(LedgerError, "Ana's account is closed"):
++            transfer(self.connection, self.ana, self.ben, 1)
++
++    def test_refuses_to_close_twice(self):
++        close_account(self.connection, self.ana)
++        with self.assertRaisesRegex(LedgerError, "already closed"):
++            close_account(self.connection, self.ana)
++
++    def test_keeps_the_statement(self):
++        close_account(self.connection, self.ana)
++        self.assertIn("to Bank: -74.50\nBalance: 0.00", render_statement(self.connection, self.ana))

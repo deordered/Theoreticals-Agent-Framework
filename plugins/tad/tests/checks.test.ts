@@ -205,10 +205,10 @@ test("runChecks says which files changed", (context) => {
   );
 });
 
-test("a repo without settings is told how to make them", (context) => {
+test("a repo without settings is told how to make them, after your yes", (context) => {
   const { status, errorOutput } = tad(createRepo(context), "check");
   assert.equal(status, 1);
-  assert.match(errorOutput, /no \.claude\/tad\.json.*"checks"/s);
+  assert.match(errorOutput, /no \.claude\/tad\.json.*Ask the user first.*"checks"/s);
 });
 
 test("a mistake in the settings is named by field", (context) => {

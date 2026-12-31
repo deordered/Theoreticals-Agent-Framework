@@ -1,0 +1,549 @@
+diff --git a/README.md b/README.md
+index 5668096..cbf899a 100644
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,18 @@ Every amount is a whole number of cents. Interest is rounded to the nearest cent
+     python3 -m ledger interest Ana 5
+     python3 -m ledger statement Ana
+ 
++A transfer can have a memo, which the statement shows and `find` searches. `pay` makes all the
++transfers in a CSV file, or none when a line is wrong:
++
++    python3 -m ledger transfer Ana Ben 2500 "rent for May"
++    python3 -m ledger pay friday.csv
++    python3 -m ledger statement Ana --since 2026-03-01
++    python3 -m ledger find rent
++    python3 -m ledger month 2026-03
++
++At most 1,000,000.00 can move at once. Capitals in names don't matter, and days and months go by
++UTC.
++
+ The ledger is kept in `ledger.db`, or in the file named by `LEDGER_DATABASE`.
+ 
+ | Folder | What it holds |
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..083f368 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -6,8 +6,12 @@ import sys
+ 
+ from ledger.accounts import find_account, open_account
+ from ledger.database import open_ledger
++from ledger.dates import read_day, read_month
+ from ledger.errors import LedgerError
+ from ledger.interest import pay_interest
++from ledger.months import render_month
++from ledger.payments import pay_file
++from ledger.search import render_found
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
+ 
+@@ -23,6 +27,10 @@ def parse_arguments() -> argparse.Namespace:
+     transfer_command.add_argument("sender")
+     transfer_command.add_argument("receiver")
+     transfer_command.add_argument("cents", type=int)
++    transfer_command.add_argument("memo", nargs="?", default="")
++
++    pay_command = commands.add_parser("pay", help="make all the transfers in a CSV file")
++    pay_command.add_argument("file")
+ 
+     interest_command = commands.add_parser("interest", help="pay a month of interest")
+     interest_command.add_argument("name")
+@@ -30,6 +38,13 @@ def parse_arguments() -> argparse.Namespace:
+ 
+     statement_command = commands.add_parser("statement", help="print a statement")
+     statement_command.add_argument("name")
++    statement_command.add_argument("--since", metavar="DAY", help="the first day to show")
++
++    find_command = commands.add_parser("find", help="list the transfers with a text in the memo")
++    find_command.add_argument("text")
++
++    month_command = commands.add_parser("month", help="count the transfers of a month")
++    month_command.add_argument("month")
+     return parser.parse_args()
+ 
+ 
+@@ -43,12 +58,20 @@ def main() -> None:
+             case "transfer":
+                 sender = find_account(connection, arguments.sender)
+                 receiver = find_account(connection, arguments.receiver)
+-                transfer(connection, sender, receiver, arguments.cents)
++                transfer(connection, sender, receiver, arguments.cents, arguments.memo)
++            case "pay":
++                print(f"Transfers made: {pay_file(connection, arguments.file)}")
+             case "interest":
+                 account = find_account(connection, arguments.name)
+                 pay_interest(connection, account, arguments.annual_rate_percent)
+             case "statement":
+-                print(render_statement(connection, find_account(connection, arguments.name)))
++                since = None if arguments.since is None else read_day(arguments.since)
++                account = find_account(connection, arguments.name)
++                print(render_statement(connection, account, since))
++            case "find":
++                print(render_found(connection, arguments.text))
++            case "month":
++                print(render_month(connection, read_month(arguments.month)))
+     except LedgerError as error:
+         sys.exit(f"ledger: {error}")
+     finally:
+diff --git a/ledger/accounts.py b/ledger/accounts.py
+index 4d006ee..6aeef47 100644
+--- a/ledger/accounts.py
++++ b/ledger/accounts.py
+@@ -16,30 +16,42 @@ class Account:
+ def open_account(connection: sqlite3.Connection, name: str) -> Account:
+     if not name.strip():
+         raise LedgerError("an account needs a name")
+-    try:
+-        with connection:
+-            connection.execute("INSERT INTO accounts (name, kind) VALUES (?, 'customer')", (name,))
+-    except sqlite3.IntegrityError as error:
+-        raise LedgerError(f"there is already an account named {name}") from error
++    taken = accounts_named(connection, name)
++    if taken:
++        raise LedgerError(f"there is already an account named {taken[0].name}")
++    with connection:
++        connection.execute("INSERT INTO accounts (name, kind) VALUES (?, 'customer')", (name,))
+     return find_account(connection, name)
+ 
+ 
++def accounts_named(connection: sqlite3.Connection, name: str) -> list[Account]:
++    """The accounts with this name in any capitals, the oldest first."""
++    rows = connection.execute("SELECT id, name, kind FROM accounts ORDER BY id")
++    accounts = [Account(*row) for row in rows]
++    return [account for account in accounts if account.name.lower() == name.lower()]
++
++
+ def find_account(connection: sqlite3.Connection, name: str) -> Account:
+-    row = connection.execute(
+-        "SELECT id, name, kind FROM accounts WHERE name = ?", (name,)
+-    ).fetchone()
+-    if row is None:
++    accounts = accounts_named(connection, name)
++    if not accounts:
+         raise LedgerError(f"there is no account named {name}")
+-    return Account(*row)
++    for account in accounts:
++        if account.name == name:
++            return account
++    if len(accounts) > 1:
++        names = " and ".join(account.name for account in accounts)
++        raise LedgerError(f"there are accounts named {names}, so type the capitals too")
++    return accounts[0]
+ 
+ 
+-def balance_of(connection: sqlite3.Connection, account: Account) -> int:
++def balance_of(connection: sqlite3.Connection, account: Account, before: str | None = None) -> int:
++    """What is on the account now, or what was on it before a day began."""
+     (balance,) = connection.execute(
+         """
+         SELECT coalesce(sum(CASE WHEN to_account = :id THEN amount ELSE -amount END), 0)
+         FROM transfers
+-        WHERE :id IN (from_account, to_account)
++        WHERE :id IN (from_account, to_account) AND (:before IS NULL OR created_at < :before)
+         """,
+-        {"id": account.id},
++        {"id": account.id, "before": before},
+     ).fetchone()
+     return balance
+diff --git a/ledger/dates.py b/ledger/dates.py
+new file mode 100644
+index 0000000..2b237eb
+--- /dev/null
++++ b/ledger/dates.py
+@@ -0,0 +1,23 @@
++"""Days and months as they're typed."""
++
++from datetime import date, datetime
++
++from ledger.errors import LedgerError
++
++
++def read_day(text: str) -> str:
++    """A day such as 2026-03-01."""
++    try:
++        day = date.fromisoformat(text)
++    except ValueError as error:
++        raise LedgerError(f"{text} isn't a day, like 2026-03-01") from error
++    return day.isoformat()
++
++
++def read_month(text: str) -> str:
++    """A month such as 2026-03."""
++    try:
++        first_day = datetime.strptime(text, "%Y-%m").date()
++    except ValueError as error:
++        raise LedgerError(f"{text} isn't a month, like 2026-03") from error
++    return first_day.isoformat()[:7]
+diff --git a/ledger/months.py b/ledger/months.py
+new file mode 100644
+index 0000000..dddf987
+--- /dev/null
++++ b/ledger/months.py
+@@ -0,0 +1,19 @@
++"""What happened in one month."""
++
++import sqlite3
++
++from ledger.money import format_money
++
++CORRECTION_MEMO = "correction"
++
++
++def render_month(connection: sqlite3.Connection, month: str) -> str:
++    count, moved = connection.execute(
++        """
++        SELECT count(*), coalesce(sum(amount), 0)
++        FROM transfers
++        WHERE strftime('%Y-%m', created_at) = ? AND memo IS NOT ?
++        """,
++        (month, CORRECTION_MEMO),
++    ).fetchone()
++    return f"Transfers in {month}: {count}\nMoved: {format_money(moved)}"
+diff --git a/ledger/payments.py b/ledger/payments.py
+new file mode 100644
+index 0000000..bfb846d
+--- /dev/null
++++ b/ledger/payments.py
+@@ -0,0 +1,50 @@
++"""Making all the transfers in a CSV file, or none of them."""
++
++import csv
++import sqlite3
++
++from ledger.accounts import Account, find_account
++from ledger.errors import LedgerError
++from ledger.transfers import add_transfer, check_transfer
++
++
++def pay_file(connection: sqlite3.Connection, path: str) -> int:
++    """Makes the transfers and returns how many there were."""
++    rows = read_rows(path)
++    with connection:
++        for number, row in rows:
++            try:
++                payment = read_payment(connection, row)
++                check_transfer(connection, *payment)
++            except LedgerError as error:
++                raise LedgerError(f"line {number}: {error}") from error
++            add_transfer(connection, *payment)
++    return len(rows)
++
++
++def read_rows(path: str) -> list[tuple[int, list[str]]]:
++    """The lines that aren't empty, each with its number."""
++    try:
++        with open(path, encoding="utf-8-sig", newline="") as file:
++            reader = csv.reader(file, strict=True)
++            return [(reader.line_num, row) for row in reader if "".join(row).strip()]
++    except (OSError, UnicodeDecodeError, csv.Error) as error:
++        raise LedgerError(f"can't read {path}: {error}") from error
++
++
++def read_payment(
++    connection: sqlite3.Connection, row: list[str]
++) -> tuple[Account, Account, int, str]:
++    if len(row) not in (3, 4):
++        raise LedgerError("a transfer is written as sender,receiver,cents,memo")
++    sender, receiver, cents, *memo = row
++    try:
++        amount = int(cents)
++    except ValueError as error:
++        raise LedgerError(f"{cents} isn't a whole number of cents") from error
++    return (
++        find_account(connection, sender),
++        find_account(connection, receiver),
++        amount,
++        "".join(memo),
++    )
+diff --git a/ledger/search.py b/ledger/search.py
+new file mode 100644
+index 0000000..e9d9e31
+--- /dev/null
++++ b/ledger/search.py
+@@ -0,0 +1,28 @@
++"""Finding transfers by their memo."""
++
++import sqlite3
++
++from ledger.errors import LedgerError
++from ledger.money import format_money
++
++
++def render_found(connection: sqlite3.Connection, text: str) -> str:
++    if not text:
++        raise LedgerError("find needs a text to look for")
++    rows = connection.execute(
++        """
++        SELECT date(transfers.created_at), sender.name, receiver.name,
++            transfers.amount, transfers.memo
++        FROM transfers
++        JOIN accounts AS sender ON sender.id = transfers.from_account
++        JOIN accounts AS receiver ON receiver.id = transfers.to_account
++        WHERE instr(transfers.memo, ?) > 0
++        ORDER BY transfers.id
++        """,
++        (text,),
++    )
++    lines = [
++        f"{day} {sender} to {receiver}: {format_money(amount)}, {memo}"
++        for day, sender, receiver, amount, memo in rows
++    ]
++    return "\n".join(lines) or f"No transfers with {text} in the memo"
+diff --git a/ledger/statements.py b/ledger/statements.py
+index aa4a2ff..2378f07 100644
+--- a/ledger/statements.py
++++ b/ledger/statements.py
+@@ -6,23 +6,30 @@ from ledger.accounts import Account, balance_of
+ from ledger.money import format_money
+ 
+ 
+-def render_statement(connection: sqlite3.Connection, account: Account) -> str:
++def render_statement(
++    connection: sqlite3.Connection, account: Account, since: str | None = None
++) -> str:
+     rows = connection.execute(
+         """
+-        SELECT sender.name, receiver.name, transfers.amount
++        SELECT sender.name, receiver.name, transfers.amount, transfers.memo
+         FROM transfers
+         JOIN accounts AS sender ON sender.id = transfers.from_account
+         JOIN accounts AS receiver ON receiver.id = transfers.to_account
+-        WHERE ? IN (transfers.from_account, transfers.to_account)
++        WHERE :id IN (transfers.from_account, transfers.to_account)
++            AND (:since IS NULL OR transfers.created_at >= :since)
+         ORDER BY transfers.id
+         """,
+-        (account.id,),
++        {"id": account.id, "since": since},
+     )
+-    lines = [
+-        f"from {sender}: {format_money(amount)}"
+-        if receiver == account.name
+-        else f"to {receiver}: {format_money(-amount)}"
+-        for sender, receiver, amount in rows
+-    ]
+-    balance = format_money(balance_of(connection, account))
+-    return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}"])
++    lines = [f"Statement for {account.name}"]
++    if since is not None:
++        lines.append(f"Balance before: {format_money(balance_of(connection, account, since))}")
++    for sender, receiver, amount, memo in rows:
++        line = (
++            f"from {sender}: {format_money(amount)}"
++            if receiver == account.name
++            else f"to {receiver}: {format_money(-amount)}"
++        )
++        lines.append(f"{line}, {memo}" if memo else line)
++    lines.append(f"Balance: {format_money(balance_of(connection, account))}")
++    return "\n".join(lines)
+diff --git a/ledger/transfers.py b/ledger/transfers.py
+index 8ac4de7..d3613f2 100644
+--- a/ledger/transfers.py
++++ b/ledger/transfers.py
+@@ -4,20 +4,41 @@ import sqlite3
+ 
+ from ledger.accounts import Account, balance_of
+ from ledger.errors import LedgerError
++from ledger.money import format_money
++
++MAX_AMOUNT = 100_000_000  # The most that can move at once, in cents.
+ 
+ 
+ def transfer(
+-    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
++    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int, memo: str = ""
++) -> None:
++    check_transfer(connection, sender, receiver, amount, memo)
++    with connection:
++        add_transfer(connection, sender, receiver, amount, memo)
++
++
++def check_transfer(
++    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int, memo: str
+ ) -> None:
++    """Refuses a transfer that breaks a rule."""
+     if amount <= 0:
+         raise LedgerError("a transfer needs an amount above zero")
++    if amount > MAX_AMOUNT:
++        raise LedgerError(f"a transfer can be at most {format_money(MAX_AMOUNT)}")
++    if len(memo.strip().splitlines()) > 1:
++        raise LedgerError("a memo has to fit on one line")
+     if sender == receiver:
+         raise LedgerError("a transfer needs two different accounts")
+     # Only the bank itself may go below zero, because its money comes from outside the ledger.
+     if sender.kind == "customer" and balance_of(connection, sender) < amount:
+         raise LedgerError(f"{sender.name} doesn't have enough money")
+-    with connection:
+-        connection.execute(
+-            "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
+-            (sender.id, receiver.id, amount),
+-        )
++
++
++def add_transfer(
++    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int, memo: str
++) -> None:
++    """Stores a transfer that was checked, and leaves it to the caller to commit."""
++    connection.execute(
++        "INSERT INTO transfers (from_account, to_account, amount, memo) VALUES (?, ?, ?, ?)",
++        (sender.id, receiver.id, amount, memo.strip()),
++    )
+diff --git a/tests/test_accounts.py b/tests/test_accounts.py
+index de079a3..d5d62d5 100644
+--- a/tests/test_accounts.py
++++ b/tests/test_accounts.py
+@@ -24,6 +24,12 @@ class AccountsTest(unittest.TestCase):
+         with self.assertRaisesRegex(LedgerError, "already an account named Ana"):
+             open_account(self.connection, "Ana")
+ 
++    def test_ignores_capitals_in_names(self):
++        ana = open_account(self.connection, "Ana")
++        self.assertEqual(find_account(self.connection, "ana"), ana)
++        with self.assertRaisesRegex(LedgerError, "already an account named Ana"):
++            open_account(self.connection, "ANA")
++
+     def test_refuses_an_empty_name(self):
+         with self.assertRaisesRegex(LedgerError, "needs a name"):
+             open_account(self.connection, " ")
+diff --git a/tests/test_months.py b/tests/test_months.py
+new file mode 100644
+index 0000000..c7ce099
+--- /dev/null
++++ b/tests/test_months.py
+@@ -0,0 +1,20 @@
++import unittest
++
++from ledger.accounts import find_account, open_account
++from ledger.database import open_ledger
++from ledger.months import render_month
++from ledger.transfers import transfer
++
++
++class MonthsTest(unittest.TestCase):
++    def test_counts_a_month_without_corrections(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        bank, ana = find_account(connection, "Bank"), open_account(connection, "Ana")
++        for amount, memo in ((10_000, ""), (2_550, "rent for May"), (700, "correction")):
++            transfer(connection, bank, ana, amount, memo)
++        with connection:
++            connection.execute("UPDATE transfers SET created_at = '2026-03-31 23:59:59'")
++        transfer(connection, bank, ana, 1)
++        march = render_month(connection, "2026-03")
++        self.assertEqual(march, "Transfers in 2026-03: 2\nMoved: 125.50")
+diff --git a/tests/test_payments.py b/tests/test_payments.py
+new file mode 100644
+index 0000000..7874220
+--- /dev/null
++++ b/tests/test_payments.py
+@@ -0,0 +1,34 @@
++import tempfile
++import unittest
++from pathlib import Path
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.payments import pay_file
++from ledger.transfers import transfer
++
++
++class PaymentsTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ana = open_account(self.connection, "Ana")
++        self.ben = open_account(self.connection, "Ben")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 10_000)
++
++    def pay(self, text):
++        with tempfile.TemporaryDirectory() as directory:
++            file = Path(directory) / "friday.csv"
++            file.write_text(text, encoding="utf-8")
++            return pay_file(self.connection, str(file))
++
++    def test_makes_every_transfer(self):
++        self.assertEqual(self.pay("Ana,Ben,2500,rent for May\nBank,Ben,100\n"), 2)
++        self.assertEqual(balance_of(self.connection, self.ana), 7_500)
++        self.assertEqual(balance_of(self.connection, self.ben), 2_600)
++
++    def test_makes_none_when_a_line_is_wrong(self):
++        with self.assertRaisesRegex(LedgerError, "line 2: there is no account named Cleo"):
++            self.pay("Ana,Ben,2500\nAna,Cleo,2500\n")
++        self.assertEqual(balance_of(self.connection, self.ana), 10_000)
+diff --git a/tests/test_search.py b/tests/test_search.py
+new file mode 100644
+index 0000000..c4a5119
+--- /dev/null
++++ b/tests/test_search.py
+@@ -0,0 +1,20 @@
++import unittest
++
++from ledger.accounts import find_account, open_account
++from ledger.database import open_ledger
++from ledger.search import render_found
++from ledger.transfers import transfer
++
++
++class SearchTest(unittest.TestCase):
++    def test_finds_transfers_by_a_part_of_the_memo(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        bank, ana = find_account(connection, "Bank"), open_account(connection, "Ana")
++        for memo in ("salary for May", "Bonus", ""):
++            transfer(connection, bank, ana, 2_500, memo)
++        with connection:
++            connection.execute("UPDATE transfers SET created_at = '2026-05-29 08:00:00'")
++        found = "2026-05-29 Bank to Ana: 25.00, salary for May"
++        self.assertEqual(render_found(connection, "for May"), found)
++        self.assertEqual(render_found(connection, "bonus"), "No transfers with bonus in the memo")
+diff --git a/tests/test_statements.py b/tests/test_statements.py
+index 844ad3e..c9e97ee 100644
+--- a/tests/test_statements.py
++++ b/tests/test_statements.py
+@@ -2,6 +2,7 @@ import unittest
+ 
+ from ledger.accounts import find_account, open_account
+ from ledger.database import open_ledger
++from ledger.dates import read_day
+ from ledger.money import format_money
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
+@@ -20,5 +21,20 @@ class StatementsTest(unittest.TestCase):
+             "Statement for Ana\nfrom Bank: 100.00\nto Ben: -25.50\nBalance: 74.50",
+         )
+ 
++    def test_starts_at_a_day_with_the_balance_before_it(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        ana = open_account(connection, "Ana")
++        bank = find_account(connection, "Bank")
++        transfer(connection, bank, ana, 12_000)
++        with connection:
++            connection.execute("UPDATE transfers SET created_at = '2026-02-28 23:59:59'")
++        transfer(connection, ana, bank, 2_500, "rent for May")
++        self.assertEqual(
++            render_statement(connection, ana, read_day("2026-03-01")),
++            "Statement for Ana\nBalance before: 120.00\n"
++            "to Bank: -25.00, rent for May\nBalance: 95.00",
++        )
++
+     def test_shows_thousands_and_cents(self):
+         self.assertEqual(format_money(1_234_505), "12,345.05")
+diff --git a/tests/test_transfers.py b/tests/test_transfers.py
+index 337ea3d..e11d021 100644
+--- a/tests/test_transfers.py
++++ b/tests/test_transfers.py
+@@ -32,6 +32,11 @@ class TransfersTest(unittest.TestCase):
+         with self.assertRaisesRegex(LedgerError, "above zero"):
+             transfer(self.connection, self.ana, self.ben, -1)
+ 
++    def test_refuses_more_than_a_million_at_once(self):
++        transfer(self.connection, self.bank, self.ben, 100_000_000)
++        with self.assertRaisesRegex(LedgerError, "at most 1,000,000.00"):
++            transfer(self.connection, self.bank, self.ben, 100_000_001)
++
+     def test_refuses_the_same_account_twice(self):
+         with self.assertRaisesRegex(LedgerError, "two different accounts"):
+             transfer(self.connection, self.ana, self.ana, 1)

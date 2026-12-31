@@ -101,11 +101,34 @@ When your plugin has a command that you type first, such as `/my-plugin:start`, 
 
 To see how your plugin does where Claude Code lacks some tools, add `--without` with their names, such as `--without TaskCreate,TaskGet,TaskList,TaskUpdate` for a Claude without a task list. Lab leaves them out with and without your plugin, so the comparison stays fair. It keeps your choice in the results file, and the verdict names the tools. `--continue` uses the same choice again. For another choice, start over with another `--out`.
 
+### Test a reviewer
+
+When your plugin has an agent that reviews changes, you can try it by itself. That takes a fraction of the time and cost of a whole session. Give a case a `change`: a patch in its folder, which the repo then has uncommitted. For each fault in it, add a check that asks whether the report names it:
+
+```json
+{
+  "change": "change.patch",
+  "prompt": "The user asked: \"Raise the limit to 30.\" Review the uncommitted change.",
+  "checks": [
+    { "kind": "command", "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\"" },
+    { "kind": "judged", "sees": "reply", "question": "Does the report say that the limit is now 300?", "passes": "yes" }
+  ]
+}
+```
+
+The first check passes when the agent left the repo as it was. Then name the agent, and the model it should have:
+
+```sh
+node plugins/tad-lab/bin/tad-lab run ../my-plugin/reviews --plugin ../my-plugin --agent my-plugin:reviewer --model claude-opus-5-6 --out reviews.json
+```
+
+`verdict` needs plain Claude, so read these results in the file. [Our own set](reviews/README.md) has 14 changes with planted faults, each beside a right version.
+
 ## 4. Read the result
 
 Each run gets a score from 0 to 1, the share of its checks that passed. A run that's out of time or turns scores 0. `not valid` means that something else went wrong, such as a usage limit. Add `--continue` to the command to make those runs again.
 
-When Claude Code can't load your plugin, Lab says why and starts no more runs. Repair the plugin, then add `--continue`. When Claude Code was updated in the meantime, `--continue` can't help: install the earlier version again, or start over with another `--out`. At a usage limit, Lab also starts no more runs. Add `--continue` once the limit resets.
+When Claude Code can't load your plugin, Lab says why and starts no more runs. Repair the plugin, then add `--continue`. When Claude Code was updated in the meantime, `--continue` can't help: install the earlier version again, or start over with another `--out`. At a usage limit, or when Claude Code can't use your account, Lab also starts no more runs. Add `--continue` once that's settled.
 
 The verdict compares the averages of each plugin with those of plain Claude:
 
@@ -131,12 +154,12 @@ Five runs show large differences only. To see why a run got its score, read its 
 
 ## Test TAD
 
-Lab's own cases are what we test TAD with. This makes one run of each with TAD and one without:
+Lab's own cases are what we test TAD with. We time each version with five of them, three times with TAD and three times without:
 
 ```sh
-node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/cases --plugin plugins/tad --first-command "/tad:start-work" --runs 1 --out tad.json
+node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/cases --cases tiny-typo,small-feature-proof,risky-sign-in-limit,half-done-plan,ten-requests-ledger --plugin plugins/tad --first-command "/tad:start-work" --runs 3 --out tad.json
 ```
 
-Without `--runs 1`, Lab makes five of each. The estimate for that is above $25, so add `--approved`. To see either estimate first, add `--limit 0` and leave `--approved` out. [Our results](../../docs/lab).
+To see an estimate first, add `--limit 0`. Three runs are enough for times, but `verdict` needs five of each. Lab makes four runs at once. For our published times, we make them one at a time, so that they don't slow each other down. Before the timing, we make one run of each and read it, because the scores don't show every fault.
 
-The case `half-done-superpowers` holds a little text from Superpowers. [Its licence](../../THIRD-PARTY.md).
+The other two cases, `risky-migration` and `drift-into-permissions`, test which changes TAD has reviewed. We run them when TAD's rules on reviews change. [Our results](../../docs/lab).

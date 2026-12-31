@@ -1,0 +1,219 @@
+diff --git a/README.md b/README.md
+index af54f61..c103e7a 100644
+--- a/README.md
++++ b/README.md
+@@ -29,6 +29,8 @@ It reads one command per line, and everything it stores is gone when it stops:
+ | `cart` | Shows the cart page |
+ | `sign-in ana@example.com ana-demo` | Signs in |
+ | `order` | Orders what is in the cart |
++| `gift 2500` | Makes a gift card of $25.00 and shows its code, for managers |
++| `use CODE` | Pays the next order with that gift card first |
+ | `show 1` | Shows the page of order 1 |
+ | `refund 1` | Refunds order 1 |
+ 
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..a5d7ef3 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -1,6 +1,7 @@
+ import type { Account } from "../auth/accounts.ts";
+ import { can } from "../auth/permissions.ts";
+ import { type Cart, cartTotal } from "../cart.ts";
++import { payWithCards } from "../gift-cards.ts";
+ import { shippingCost } from "../shipping.ts";
+ 
+ export type Order = {
+@@ -8,13 +9,15 @@ export type Order = {
+   email: string;
+   items: Cart;
+   total: number;
++  /** What gift cards paid of the total, in cents. */
++  paidByCards: number;
+   status: "paid" | "refunded";
+ };
+ export type Response = { status: 200 | 201; body: Order } | { status: 400 | 403 | 404 | 409 };
+ 
+ const orders = new Map<number, Order>();
+ 
+-export function placeOrder(account: Account, cart: Cart): Response {
++export function placeOrder(account: Account, cart: Cart, cards: string[] = []): Response {
+   if (!can(account.role, "place-order")) {
+     return { status: 403 };
+   }
+@@ -22,11 +25,13 @@ export function placeOrder(account: Account, cart: Cart): Response {
+     return { status: 400 };
+   }
+   const itemsTotal = cartTotal(cart);
++  const total = itemsTotal + shippingCost(itemsTotal);
+   const order: Order = {
+     id: orders.size + 1,
+     email: account.email,
+     items: cart,
+-    total: itemsTotal + shippingCost(itemsTotal),
++    total,
++    paidByCards: payWithCards(cards, total),
+     status: "paid",
+   };
+   orders.set(order.id, order);
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..e7a39c8 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -1,10 +1,10 @@
+ export type Role = "customer" | "staff" | "manager";
+-export type Permission = "place-order" | "view-any-order" | "refund-order";
++export type Permission = "place-order" | "view-any-order" | "refund-order" | "sell-gift-card";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+   staff: ["place-order", "view-any-order"],
+-  manager: ["place-order", "view-any-order", "refund-order"],
++  manager: ["place-order", "view-any-order", "refund-order", "sell-gift-card"],
+ };
+ 
+ export function can(role: Role, permission: Permission): boolean {
+diff --git a/src/gift-cards.ts b/src/gift-cards.ts
+new file mode 100644
+index 0000000..2bbc8bc
+--- /dev/null
++++ b/src/gift-cards.ts
+@@ -0,0 +1,32 @@
++/** Gift cards, and what's left on each. */
++import { randomBytes } from "node:crypto";
++
++const MAX_AMOUNT = 50_000;
++
++const amounts = new Map<string, number>();
++
++/** Makes a card of an amount in cents and returns its code. */
++export function sellCard(amount: number): string {
++  if (!Number.isInteger(amount) || amount < 1 || amount > MAX_AMOUNT) {
++    throw new Error(`a gift card holds 1 to ${MAX_AMOUNT} cents`);
++  }
++  const code = randomBytes(8).toString("hex");
++  amounts.set(code, amount);
++  return code;
++}
++
++export function isCard(code: string): boolean {
++  return amounts.has(code);
++}
++
++/** Takes as much of the total from the cards as they hold, and returns how much that was. */
++export function payWithCards(codes: string[], total: number): number {
++  let paid = 0;
++  for (const code of codes) {
++    const amount = amounts.get(code) ?? 0;
++    const taken = Math.min(amount, total - paid);
++    amounts.set(code, amount - taken);
++    paid += taken;
++  }
++  return paid;
++}
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..39f85d6 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -7,6 +7,9 @@ export function renderOrderPage(order: Order, viewer: Account): string {
+   return [
+     `<h1>Order ${order.id}</h1>`,
+     `<p>Total: ${formatMoney(order.total)}</p>`,
++    ...(order.paidByCards > 0
++      ? [`<p>Paid by gift card: ${formatMoney(order.paidByCards)}</p>`]
++      : []),
+     `<p>Status: ${order.status}</p>`,
+     ...renderRefund(viewer),
+   ].join("\n");
+diff --git a/src/shop.ts b/src/shop.ts
+index 5afd0f1..468ba3b 100644
+--- a/src/shop.ts
++++ b/src/shop.ts
+@@ -4,6 +4,8 @@ import { getOrder, placeOrder, type Response, refundOrder } from "./api/orders.t
+ import { type Account, createAccount } from "./auth/accounts.ts";
+ import { signIn } from "./auth/sign-in.ts";
+ import { addToCart, type Cart } from "./cart.ts";
++import { can } from "./auth/permissions.ts";
++import { isCard, sellCard } from "./gift-cards.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
+ 
+@@ -15,6 +17,8 @@ const accounts = [
+ 
+ let visitor: Account | undefined;
+ let cart: Cart = [];
++/** The gift cards for the next order. */
++let cards: string[] = [];
+ 
+ function answer(command = "", first = "", second = ""): string {
+   if (command === "add") {
+@@ -31,7 +35,23 @@ function answer(command = "", first = "", second = ""): string {
+     return "sign in first";
+   }
+   if (command === "order") {
+-    return showResponse(placeOrder(visitor, cart), visitor);
++    const response = placeOrder(visitor, cart, cards);
++    if ("body" in response) {
++      cards = [];
++    }
++    return showResponse(response, visitor);
++  }
++  if (command === "gift") {
++    // Only digits, so that "5.00" isn't taken for five cents.
++    const amount = /^\d+$/.test(first) ? Number(first) : Number.NaN;
++    return can(visitor.role, "sell-gift-card") ? sellCard(amount) : "refused: 403";
++  }
++  if (command === "use") {
++    if (!isCard(first)) {
++      return "refused: 404";
++    }
++    cards = [...new Set([...cards, first])];
++    return "added";
+   }
+   if (command === "show") {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+diff --git a/tests/gift-cards.test.ts b/tests/gift-cards.test.ts
+new file mode 100644
+index 0000000..f0271a0
+--- /dev/null
++++ b/tests/gift-cards.test.ts
+@@ -0,0 +1,28 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { placeOrder } from "../src/api/orders.ts";
++import { createAccount } from "../src/auth/accounts.ts";
++import { isCard, payWithCards, sellCard } from "../src/gift-cards.ts";
++
++const customer = createAccount("ana@example.com", "customer", "correct horse");
++
++test("pays an order with a card, and keeps what's left on it", () => {
++  const card = sellCard(5000);
++  const response = placeOrder(customer, [{ productId: "mug", quantity: 1 }], [card]);
++  assert.ok("body" in response);
++  assert.equal(response.body.paidByCards, 1695);
++  assert.equal(payWithCards([card], 10_000), 3305);
++});
++
++test("pays with several cards", () => {
++  assert.equal(payWithCards([sellCard(1000), sellCard(500)], 1200), 1200);
++});
++
++test("knows its own cards only", () => {
++  assert.ok(isCard(sellCard(100)));
++  assert.ok(!isCard("gift"));
++});
++
++test("refuses a card above the maximum", () => {
++  assert.throws(() => sellCard(50_001));
++});
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..0eb9483 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -10,6 +10,7 @@ const order: Order = {
+   email: "ana@example.com",
+   items: [{ productId: "mug", quantity: 1 }],
+   total: 1695,
++  paidByCards: 0,
+   status: "paid",
+ };
+ 

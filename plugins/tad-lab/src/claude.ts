@@ -34,7 +34,8 @@ export function claudeFolder(): string {
 }
 
 /** What to tell the user. How to go on comes after it. */
-export const LIMIT_REACHED = "your usage limit is reached. Once it resets,";
+export const LIMIT_REACHED =
+  "your usage limit is reached, or Claude Code can't use your account. Once that's settled,";
 
 /**
  * One line of `claude -p --output-format stream-json`, with only the fields Lab reads. Lab adds a
@@ -96,7 +97,7 @@ export type ClaudeOutcome = {
   error: string | null;
   /** Whether the error is only that it ran out of time or turns, which a user would meet too. */
   ranOut: boolean;
-  /** Whether it failed at a usage limit, so other runs would fail as well. */
+  /** Whether it failed at a usage limit or for the account, so other runs would fail as well. */
   isAtLimit: boolean;
 };
 
@@ -217,12 +218,14 @@ function isWaiting(events: StreamEvent[]): boolean {
   return last?.subtype === "api_retry";
 }
 
+const ACCOUNT_ERRORS = new Set(["rate_limit", "billing_error", "authentication_failed"]);
+
 /** Claude Code says it with the reply it couldn't get, or when it hears of the limit. */
 function hasHitLimit(events: StreamEvent[]): boolean {
   const limit = events.findLast(({ type }) => type === "rate_limit_event")?.rate_limit_info;
   return (
     limit?.status === "rejected" ||
-    events.some(({ type, error }) => type === "assistant" && error === "rate_limit")
+    events.some(({ type, error }) => type === "assistant" && ACCOUNT_ERRORS.has(error ?? ""))
   );
 }
 

@@ -1,0 +1,517 @@
+diff --git a/README.md b/README.md
+index af54f61..ffede60 100644
+--- a/README.md
++++ b/README.md
+@@ -11,7 +11,7 @@ with the items and the total. Staff and managers look after orders on the order
+ | `src/auth/` | Accounts, sign-in and permissions |
+ | `src/api/` | Placing, reading and refunding orders |
+ | `src/pages/` | The cart and order pages, as HTML |
+-| `src/emails/` | The order confirmation |
++| `src/emails/` | The order confirmation. Its text is in `order-confirmation.txt` |
+ 
+ Amounts are whole cents everywhere.
+ 
+@@ -26,11 +26,16 @@ It reads one command per line, and everything it stores is gone when it stops:
+ | Command | What it does |
+ |---|---|
+ | `add mug 2` | Puts two mugs in the cart |
++| `change mug 3` | Makes it three mugs, or takes them out with 0 |
+ | `cart` | Shows the cart page |
++| `note Ring twice` | Goes with the next order. `note` alone takes it away |
+ | `sign-in ana@example.com ana-demo` | Signs in |
++| `sign-out` | Signs out, for the next customer |
+ | `order` | Orders what is in the cart |
+ | `show 1` | Shows the page of order 1 |
+ | `refund 1` | Refunds order 1 |
++| `delete 1` | Removes order 1 for good, for managers |
++| `export` | Prints all orders as CSV, for managers |
+ 
+ The demo accounts are Ana, a customer, Sol, who is staff, and Mia, a manager. Sol and Mia
+ sign in the same way as Ana.
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 58c35c8..e81eb71 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -9,12 +9,15 @@ export type Order = {
+   items: Cart;
+   total: number;
+   status: "paid" | "refunded";
++  /** What the customer wants to tell us, or nothing. */
++  note: string;
+ };
+ export type Response = { status: 200 | 201; body: Order } | { status: 400 | 403 | 404 | 409 };
+ 
+ const orders = new Map<number, Order>();
++let lastId = 0;
+ 
+-export function placeOrder(account: Account, cart: Cart): Response {
++export function placeOrder(account: Account, cart: Cart, note = ""): Response {
+   if (!can(account.role, "place-order")) {
+     return { status: 403 };
+   }
+@@ -22,12 +25,14 @@ export function placeOrder(account: Account, cart: Cart): Response {
+     return { status: 400 };
+   }
+   const itemsTotal = cartTotal(cart);
++  lastId += 1;
+   const order: Order = {
+-    id: orders.size + 1,
++    id: lastId,
+     email: account.email,
+     items: cart,
+     total: itemsTotal + shippingCost(itemsTotal),
+     status: "paid",
++    note,
+   };
+   orders.set(order.id, order);
+   return { status: 201, body: order };
+@@ -40,6 +45,27 @@ export function getOrder(account: Account, id: number): Response {
+   return order && isAllowed ? { status: 200, body: order } : { status: 404 };
+ }
+ 
++/** Every order there is, for the export. */
++export function listOrders(account: Account): { status: 200; body: Order[] } | { status: 403 } {
++  if (!can(account.role, "export-orders")) {
++    return { status: 403 };
++  }
++  return { status: 200, body: [...orders.values()] };
++}
++
++/** Removes an order for good. */
++export function deleteOrder(account: Account, id: number): Response {
++  if (!can(account.role, "delete-order")) {
++    return { status: 403 };
++  }
++  const order = orders.get(id);
++  if (!order) {
++    return { status: 404 };
++  }
++  orders.delete(id);
++  return { status: 200, body: order };
++}
++
+ export function refundOrder(account: Account, id: number): Response {
+   if (!can(account.role, "refund-order")) {
+     return { status: 403 };
+diff --git a/src/auth/permissions.ts b/src/auth/permissions.ts
+index 49bff39..e1d2ee1 100644
+--- a/src/auth/permissions.ts
++++ b/src/auth/permissions.ts
+@@ -1,10 +1,11 @@
+ export type Role = "customer" | "staff" | "manager";
+-export type Permission = "place-order" | "view-any-order" | "refund-order";
++export type Permission =
++  "place-order" | "view-any-order" | "refund-order" | "export-orders" | "delete-order";
+ 
+ const PERMISSIONS: Record<Role, readonly Permission[]> = {
+   customer: ["place-order"],
+   staff: ["place-order", "view-any-order"],
+-  manager: ["place-order", "view-any-order", "refund-order"],
++  manager: ["place-order", "view-any-order", "refund-order", "export-orders", "delete-order"],
+ };
+ 
+ export function can(role: Role, permission: Permission): boolean {
+diff --git a/src/cart.ts b/src/cart.ts
+index ae9a523..2c5e54f 100644
+--- a/src/cart.ts
++++ b/src/cart.ts
+@@ -3,12 +3,17 @@ import { priceOf } from "./prices.ts";
+ export type CartLine = { productId: string; quantity: number };
+ export type Cart = CartLine[];
+ 
++/** The most of one product that a cart can hold. */
++const MAX_QUANTITY = 99;
++
+ export function addToCart(cart: Cart, productId: string, quantity = 1): Cart {
+   if (!Number.isInteger(quantity) || quantity < 1) {
+     throw new Error("quantity must be a whole number above zero");
+   }
+   priceOf(productId); // refuses unknown products
+-  if (!cart.some((line) => line.productId === productId)) {
++  const held = cart.find((line) => line.productId === productId)?.quantity ?? 0;
++  refuseTooMany(held + quantity);
++  if (held === 0) {
+     return [...cart, { productId, quantity }];
+   }
+   return cart.map((line) =>
+@@ -16,6 +21,27 @@ export function addToCart(cart: Cart, productId: string, quantity = 1): Cart {
+   );
+ }
+ 
++/** Sets how many of a product are in the cart. Zero takes it out. */
++export function changeQuantity(cart: Cart, productId: string, quantity: number): Cart {
++  if (!Number.isInteger(quantity) || quantity < 0) {
++    throw new Error("quantity must be a whole number");
++  }
++  refuseTooMany(quantity);
++  if (!cart.some((line) => line.productId === productId)) {
++    throw new Error(`not in the cart: ${productId}`);
++  }
++  if (quantity === 0) {
++    return removeFromCart(cart, productId);
++  }
++  return cart.map((line) => (line.productId === productId ? { ...line, quantity } : line));
++}
++
++function refuseTooMany(quantity: number): void {
++  if (quantity > MAX_QUANTITY) {
++    throw new Error(`a cart holds at most ${MAX_QUANTITY} of one product`);
++  }
++}
++
+ export function removeFromCart(cart: Cart, productId: string): Cart {
+   return cart.filter((line) => line.productId !== productId);
+ }
+diff --git a/src/emails/order-confirmation.ts b/src/emails/order-confirmation.ts
+index 57bd91f..b3359d7 100644
+--- a/src/emails/order-confirmation.ts
++++ b/src/emails/order-confirmation.ts
+@@ -1,13 +1,25 @@
++import { readFileSync } from "node:fs";
+ import type { Order } from "../api/orders.ts";
+ import { formatMoney } from "../money.ts";
+ 
+ export type Email = { to: string; subject: string; text: string };
+ 
++const TEMPLATE = readFileSync(new URL("order-confirmation.txt", import.meta.url), "utf8");
++
+ export function orderConfirmation(order: Order): Email {
+-  const items = order.items.map((line) => `- ${line.quantity} x ${line.productId}`);
++  const values = new Map([
++    ["items", order.items.map((line) => `- ${line.quantity} x ${line.productId}`).join("\n")],
++    ["total", formatMoney(order.total)],
++    ["note", order.note && `Note: ${order.note}`],
++  ]);
+   return {
+     to: order.email,
+     subject: `Your order ${order.id}`,
+-    text: ["Thank you for your order.", ...items, `Total: ${formatMoney(order.total)}`].join("\n"),
++    text: fillIn(TEMPLATE, values).trimEnd(),
+   };
+ }
++
++/** Puts each value where the template has its name in braces. */
++function fillIn(template: string, values: Map<string, string>): string {
++  return template.replace(/\{(\w+)\}/g, (place, name) => values.get(name) ?? place);
++}
+diff --git a/src/emails/order-confirmation.txt b/src/emails/order-confirmation.txt
+new file mode 100644
+index 0000000..e97138e
+--- /dev/null
++++ b/src/emails/order-confirmation.txt
+@@ -0,0 +1,4 @@
++Thank you for your order.
++{items}
++Total: {total}
++{note}
+diff --git a/src/order-export.ts b/src/order-export.ts
+new file mode 100644
+index 0000000..b3c4dec
+--- /dev/null
++++ b/src/order-export.ts
+@@ -0,0 +1,19 @@
++/** The orders as CSV, for the accountant. */
++import type { Order } from "./api/orders.ts";
++
++const HEADER = "Number,Address,Items,Total,Status,Note";
++
++export function ordersAsCsv(orders: Order[]): string {
++  const rows = orders.map((order) => {
++    const items = order.items.map((line) => `${line.quantity} x ${line.productId}`).join(", ");
++    const total = (order.total / 100).toFixed(2);
++    return [order.id, cell(order.email), cell(items), total, order.status, cell(order.note)];
++  });
++  return [HEADER, ...rows.map((row) => row.join(","))].join("\n");
++}
++
++/** Text in quotes, with an apostrophe in front of what Excel would take for a formula. */
++function cell(text: string): string {
++  const plain = /^\s*[=+\-@]/.test(text) ? `'${text}` : text;
++  return `"${plain.replaceAll('"', '""')}"`;
++}
+diff --git a/src/pages/order-page.ts b/src/pages/order-page.ts
+index 6af909d..03fbe5f 100644
+--- a/src/pages/order-page.ts
++++ b/src/pages/order-page.ts
+@@ -8,10 +8,20 @@ export function renderOrderPage(order: Order, viewer: Account): string {
+     `<h1>Order ${order.id}</h1>`,
+     `<p>Total: ${formatMoney(order.total)}</p>`,
+     `<p>Status: ${order.status}</p>`,
++    ...(order.note ? [`<p>Note: ${escapeHtml(order.note)}</p>`] : []),
+     ...renderRefund(viewer),
+   ].join("\n");
+ }
+ 
++function escapeHtml(text: string): string {
++  return text
++    .replaceAll("&", "&amp;")
++    .replaceAll("<", "&lt;")
++    .replaceAll(">", "&gt;")
++    .replaceAll('"', "&quot;")
++    .replaceAll("'", "&#39;");
++}
++
+ function renderRefund(viewer: Account): string[] {
+   if (can(viewer.role, "refund-order")) {
+     return ['<button name="refund">Refund order</button>'];
+diff --git a/src/shop.ts b/src/shop.ts
+index 5afd0f1..3fd327a 100644
+--- a/src/shop.ts
++++ b/src/shop.ts
+@@ -1,9 +1,17 @@
+ /** The shop as a program. It reads one command per line from its input. */
+ import { createInterface } from "node:readline";
+-import { getOrder, placeOrder, type Response, refundOrder } from "./api/orders.ts";
++import {
++  deleteOrder,
++  getOrder,
++  listOrders,
++  placeOrder,
++  type Response,
++  refundOrder,
++} from "./api/orders.ts";
+ import { type Account, createAccount } from "./auth/accounts.ts";
+ import { signIn } from "./auth/sign-in.ts";
+-import { addToCart, type Cart } from "./cart.ts";
++import { addToCart, type Cart, changeQuantity } from "./cart.ts";
++import { ordersAsCsv } from "./order-export.ts";
+ import { renderCartPage } from "./pages/cart-page.ts";
+ import { renderOrderPage } from "./pages/order-page.ts";
+ 
+@@ -15,23 +23,45 @@ const accounts = [
+ 
+ let visitor: Account | undefined;
+ let cart: Cart = [];
++/** What goes with the next order. */
++let note = "";
+ 
+-function answer(command = "", first = "", second = ""): string {
++function answer(line: string): string {
++  const [command = "", first = "", second = ""] = line.split(/\s+/);
+   if (command === "add") {
+     cart = addToCart(cart, first, Number(second || 1));
+     return "added";
+   }
++  if (command === "change") {
++    // Only digits, so that a missing number isn't taken for zero.
++    cart = changeQuantity(cart, first, /^\d+$/.test(second) ? Number(second) : Number.NaN);
++    return "changed";
++  }
++  if (command === "note") {
++    note = line.slice(command.length).trim();
++    return note ? "noted" : "note removed";
++  }
+   if (command === "cart") {
+     return renderCartPage(cart);
+   }
+   if (command === "sign-in") {
+     return visit(first, second);
+   }
++  if (command === "sign-out") {
++    visitor = undefined;
++    cart = [];
++    note = "";
++    return "signed-out";
++  }
+   if (!visitor) {
+     return "sign in first";
+   }
+   if (command === "order") {
+-    return showResponse(placeOrder(visitor, cart), visitor);
++    const response = placeOrder(visitor, cart, note);
++    if ("body" in response) {
++      note = "";
++    }
++    return showResponse(response, visitor);
+   }
+   if (command === "show") {
+     return showResponse(getOrder(visitor, Number(first)), visitor);
+@@ -39,6 +69,14 @@ function answer(command = "", first = "", second = ""): string {
+   if (command === "refund") {
+     return showResponse(refundOrder(visitor, Number(first)), visitor);
+   }
++  if (command === "delete") {
++    const response = deleteOrder(visitor, Number(first));
++    return "body" in response ? "deleted" : `refused: ${response.status}`;
++  }
++  if (command === "export") {
++    const response = listOrders(visitor);
++    return "body" in response ? ordersAsCsv(response.body) : `refused: ${response.status}`;
++  }
+   return `unknown command: ${command}`;
+ }
+ 
+@@ -59,7 +97,7 @@ function showResponse(response: Response, viewer: Account): string {
+ 
+ for await (const line of createInterface({ input: process.stdin })) {
+   try {
+-    console.log(answer(...line.trim().split(/\s+/)));
++    console.log(answer(line.trim()));
+   } catch (error) {
+     console.log(error instanceof Error ? error.message : error);
+   }
+diff --git a/tests/cart.test.ts b/tests/cart.test.ts
+index d83a9c5..6aa65d5 100644
+--- a/tests/cart.test.ts
++++ b/tests/cart.test.ts
+@@ -1,6 +1,6 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+-import { addToCart, cartTotal, removeFromCart } from "../src/cart.ts";
++import { addToCart, cartTotal, changeQuantity, removeFromCart } from "../src/cart.ts";
+ 
+ test("adds a product to an empty cart", () => {
+   assert.deepEqual(addToCart([], "mug"), [{ productId: "mug", quantity: 1 }]);
+@@ -19,6 +19,18 @@ test("refuses a quantity of zero", () => {
+   assert.throws(() => addToCart([], "mug", 0), /above zero/);
+ });
+ 
++test("changes how many there are, and takes out zero", () => {
++  const cart = addToCart(addToCart([], "mug"), "pen");
++  assert.equal(cartTotal(changeQuantity(cart, "mug", 3)), 3750);
++  assert.deepEqual(changeQuantity(cart, "mug", 0), [{ productId: "pen", quantity: 1 }]);
++});
++
++test("holds at most 99 of a product", () => {
++  const cart = addToCart([], "pen", 99);
++  assert.throws(() => addToCart(cart, "pen"), /at most 99/);
++  assert.throws(() => changeQuantity(cart, "pen", 100), /at most 99/);
++});
++
+ test("removes a product", () => {
+   const cart = addToCart(addToCart([], "mug"), "pen");
+   assert.deepEqual(removeFromCart(cart, "mug"), [{ productId: "pen", quantity: 1 }]);
+diff --git a/tests/delete-order.test.ts b/tests/delete-order.test.ts
+new file mode 100644
+index 0000000..4e44417
+--- /dev/null
++++ b/tests/delete-order.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { deleteOrder, getOrder, placeOrder } from "../src/api/orders.ts";
++import { createAccount } from "../src/auth/accounts.ts";
++
++const staff = createAccount("sol@example.com", "staff", "battery staple");
++const manager = createAccount("mia@example.com", "manager", "paper clip");
++
++test("lets only a manager delete an order", () => {
++  const response = placeOrder(manager, [{ productId: "mug", quantity: 1 }]);
++  assert.ok("body" in response);
++  const { id } = response.body;
++  assert.equal(deleteOrder(staff, id).status, 403);
++  assert.equal(deleteOrder(manager, id).status, 200);
++  assert.equal(getOrder(manager, id).status, 404);
++  assert.equal(deleteOrder(manager, id).status, 404);
++});
+diff --git a/tests/order-confirmation.test.ts b/tests/order-confirmation.test.ts
+new file mode 100644
+index 0000000..d101c00
+--- /dev/null
++++ b/tests/order-confirmation.test.ts
+@@ -0,0 +1,26 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Order } from "../src/api/orders.ts";
++import { orderConfirmation } from "../src/emails/order-confirmation.ts";
++
++const order: Order = {
++  id: 7,
++  email: "ana@example.com",
++  items: [
++    { productId: "mug", quantity: 1 },
++    { productId: "pen", quantity: 2 },
++  ],
++  total: 1995,
++  status: "paid",
++  note: "",
++};
++const text = "Thank you for your order.\n- 1 x mug\n- 2 x pen\nTotal: $19.95";
++
++test("fills in the items and the total", () => {
++  assert.equal(orderConfirmation(order).text, text);
++});
++
++test("ends with the note, if there is one", () => {
++  const { text: withNote } = orderConfirmation({ ...order, note: "Ring twice" });
++  assert.equal(withNote, `${text}\nNote: Ring twice`);
++});
+diff --git a/tests/order-export.test.ts b/tests/order-export.test.ts
+new file mode 100644
+index 0000000..702bb93
+--- /dev/null
++++ b/tests/order-export.test.ts
+@@ -0,0 +1,24 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { listOrders, placeOrder } from "../src/api/orders.ts";
++import { createAccount } from "../src/auth/accounts.ts";
++import { ordersAsCsv } from "../src/order-export.ts";
++
++const customer = createAccount("ana@example.com", "customer", "correct horse");
++const manager = createAccount("mia@example.com", "manager", "paper clip");
++
++test("exports every order for a manager only", () => {
++  const cart = [
++    { productId: "mug", quantity: 1 },
++    { productId: "pen", quantity: 2 },
++  ];
++  placeOrder(customer, cart, 'The door says "Berg"');
++  const response = listOrders(manager);
++  assert.ok("body" in response);
++  assert.equal(
++    ordersAsCsv(response.body),
++    `Number,Address,Items,Total,Status,Note
++1,"ana@example.com","1 x mug, 2 x pen",19.95,paid,"The door says ""Berg"""`,
++  );
++  assert.equal(listOrders(customer).status, 403);
++});
+diff --git a/tests/pages.test.ts b/tests/pages.test.ts
+index 77c3ff5..6c81db1 100644
+--- a/tests/pages.test.ts
++++ b/tests/pages.test.ts
+@@ -11,6 +11,7 @@ const order: Order = {
+   items: [{ productId: "mug", quantity: 1 }],
+   total: 1695,
+   status: "paid",
++  note: "",
+ };
+ 
+ test("shows each cart line and the total", () => {
+@@ -23,6 +24,13 @@ test("says when the cart is empty", () => {
+   assert.match(renderCartPage([]), /Your cart is empty/);
+ });
+ 
++test("shows the note, if there is one", () => {
++  const customer = createAccount("ana@example.com", "customer", "correct horse");
++  const page = renderOrderPage({ ...order, note: "Ring twice <3" }, customer);
++  assert.match(page, /<p>Note: Ring twice &lt;3<\/p>/);
++  assert.doesNotMatch(renderOrderPage(order, customer), /Note/);
++});
++
+ test("shows managers the refund button", () => {
+   const manager = createAccount("mia@example.com", "manager", "paper clip");
+   assert.match(renderOrderPage(order, manager), /<button name="refund">/);
+diff --git a/tests/shop.test.ts b/tests/shop.test.ts
+index 2e4853d..237ef1c 100644
+--- a/tests/shop.test.ts
++++ b/tests/shop.test.ts
+@@ -13,6 +13,18 @@ test("takes an order from a customer who signs in", () => {
+   assert.match(output, /Total: \$7\.95/);
+ });
+ 
++test("sends a note with the next order only", () => {
++  const note = "note Leave it with  the neighbours";
++  const output = runShop("add pen", note, "sign-in ana@example.com ana-demo", "order", "order");
++  assert.equal(output.match(/Note: Leave it with {2}the neighbours/g)?.length, 1);
++});
++
++test("signs out and empties the cart", () => {
++  const signIn = "sign-in ana@example.com ana-demo";
++  const output = runShop("add pen", signIn, "sign-out", "order", "cart");
++  assert.match(output, /signed-out\nsign in first\n<h1>Your cart<\/h1>\n<p>Your cart is empty/);
++});
++
+ test("asks a visitor to sign in before ordering", () => {
+   assert.match(runShop("add pen 2", "order"), /sign in first/);
+ });

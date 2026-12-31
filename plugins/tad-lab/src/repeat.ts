@@ -19,6 +19,7 @@ export type Suite = {
 export function startResults(suite: Suite): Results {
   const { cases, arms, runs, model, claudeCodeVersion, without } = suite;
   const firstCommand = arms.find((arm) => arm.firstCommand !== undefined)?.firstCommand;
+  const agent = arms.find((arm) => arm.agent !== undefined)?.agent?.name;
   return {
     model,
     judgeModel: JUDGE_MODEL,
@@ -32,6 +33,7 @@ export function startResults(suite: Suite): Results {
       arms.flatMap(({ name, version }) => (version === undefined ? [] : [[name, version]])),
     ),
     ...(firstCommand !== undefined && { firstCommand }),
+    ...(agent !== undefined && { agent }),
     ...(without.length > 0 && { without }),
     cases: Object.fromEntries(cases.map((labCase) => [labCase.name, fingerprintCase(labCase)])),
     partial: true,
