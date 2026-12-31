@@ -122,7 +122,7 @@ The first check passes when the agent left the repo as it was. Then name the age
 node plugins/tad-lab/bin/tad-lab run ../my-plugin/reviews --plugin ../my-plugin --agent my-plugin:reviewer --model claude-opus-5-6 --out reviews.json
 ```
 
-`verdict` needs plain Claude, so read these results in the file. [Our own set](reviews/README.md) has 14 changes with planted faults, each beside a right version.
+`verdict` needs plain Claude, so read these results in the file. [Our own set](reviews/README.md) has 15 changes with planted faults, each beside a right version.
 
 ## 4. Read the result
 

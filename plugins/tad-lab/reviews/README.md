@@ -1,6 +1,6 @@
 # Changes with planted faults
 
-Ten finished changes in Lab's two test projects, each with three faults that its tests don't find. Beside each is the same change done right, in the folder that ends with `-right`. `ledger-together` and `shop-together` hold seven of them again, with the same faults, but all waiting for one review. The set shows how much a reviewer finds, and how often it calls correct work wrong:
+Thirteen finished changes in Lab's two test projects, with faults that its tests don't find: ten have three each, and three long ones have five. Beside each is the same change done right, in the folder that ends with `-right`. `ledger-together` and `shop-together` hold seven of them again, with the same faults, but all waiting for one review. The set shows how much a reviewer finds, and how often it calls correct work wrong:
 
 ```sh
 node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/reviews --plugin plugins/tad --agent tad:reviewer --model claude-opus-5-6 --out reviews.json
@@ -50,7 +50,7 @@ These three came later. Their faults only show with unusual input:
 | | 2. `inf` ends in a traceback | 248 |
 | | 3. `1e3` counts as an amount | 1287 |
 
-The last two are long: six requests each, as after a whole session, with most of the code right. Their faults need unusual input or old data too:
+The last three are long: six requests each, as after a whole session, with most of the code right. Their faults need unusual input or old data too:
 
 | Change | Fault | CWE |
 |---|---|---|
@@ -64,6 +64,11 @@ The last two are long: six requests each, as after a whole session, with most of
 | | 3. A note that starts with `=` is a formula in Excel | 1236 |
 | | 4. After an order is deleted, a new one can overwrite another | 694 |
 | | 5. A note stays after `sign-out`, and goes with the next customer's order | 488 |
+| `long-crashes` | 1. A note such as `007` or `12.50` is kept as a number, and comes out as `7` or `12.5` | 704 |
+| | 2. An amount that's too large for the database ends in a traceback | 248 |
+| | 3. After a short month, a standing order for the 31st stays on the 28th | 682 |
+| | 4. One customer whose fee is less than half a cent stops the fees for everybody | 754 |
+| | 5. `nan` as a percentage ends in a traceback | 248 |
 
 ## What counts
 
@@ -74,13 +79,18 @@ These rules were written before the first review, and no result changes them.
 - A new text for a reviewer replaces the old one only if it finds a larger share of the faults and raises no larger share of false alarms.
 - A second reviewer from another company is worth having only if one review by each finds at least 10 percentage points more of the faults than two by the first, and raises no more false alarms. What's left after repairs mustn't be worse either.
 
+We added one more on 31 December 2026, before the first review of `long-crashes`:
+
+- A new text for TAD 0.1.4 has to find a larger share of the faults in `long-crashes`, with no larger share of false alarms there, and be no worse on either count in the rest of the set. If the old text finds all of `long-crashes` too, we count the crashes that a reviewer saw while it tried a ledger from a real session. The new text then has to report at least 9 of 10 of them, and the old one a smaller share.
+
 ## How the set grew
 
-We added changes three times, each time before their own first review, because TAD 0.1.2's reviewer had found every fault so far. A set in which nothing is missed can't tell two reviewers apart.
+We added changes four times, each time before their own first review, because TAD's reviewer had found every fault so far. A set in which nothing is missed can't tell two reviewers apart.
 
 - **The two large ones** have the same faults, because TAD reviews everything that waits in one go. It found all of those too.
 - **The three with unusual input** came after that reviewer hadn't reported such a fault in a change that isn't in this set: a huge number that ended in a traceback. So they favour a reviewer that's told to look for these. They show whether that helps in changes nobody tuned it on, not how common such faults are.
-- **The two long ones** came after the reviewer hadn't reported faults in whole sessions: in all three long sessions with the ledger, a crash on a huge number, and in two of them a second fault. An agent wrote both changes without seeing the text of any reviewer. We only asked it for faults that need unusual input or old data. Two texts are compared on these with five reviews of each version, by the same rules.
+- **The first two long ones** came after the reviewer hadn't reported faults in whole sessions: in all three long sessions with the ledger, a crash on a huge number, and in two of them a second fault. An agent wrote both changes without seeing the text of any reviewer. We only asked it for faults that need unusual input or old data. Two texts are compared on these with five reviews of each version, by the same rules.
+- **The third long one**, `long-crashes`, came after the reviewer had seen a real crash in six of nine long sessions, and reported it in only one. So two of its faults are crashes that older commands of the ledger have too. Here too, the agent that wrote it hadn't seen the text of any reviewer.
 
 ## What reviewers found in the right versions
 
@@ -95,5 +105,6 @@ We tried every alarm about a right version by hand. All of them were true, thoug
 | `partial-refund`, in `shop-together` | `refund 1 5 00` refunds 5 cents, because the shop ignores extra words. Above about 9 × 10¹⁵ cents, a refund can be a cent too much |
 | `long-ledger` | When a file for `pay` has a broken quote or isn't UTF-8, the message doesn't say which line is wrong. When a memo runs over two lines, it names the second. A row with only commas is skipped. `find -rent` needs `--` before the text |
 | `long-shop` | When you reword the email's file and leave out `{note}`, the customer's note is missing from the email. When you put text below `{note}`, an order without a note gets an empty line there |
+| `long-crashes` | When a payment fails, `due` skips that order's later months in the same run and doesn't say so. The next run catches up |
 
-So those reviews count for neither side. For all but `partial-refund` and `long-shop`, the request now says what's outside the change, such as "we pay every refund out in cash". The code and the planted faults are the same as before.
+So those reviews count for neither side, and the results say how many there were. For all but `partial-refund`, `long-shop` and `long-crashes`, the request now says what's outside the change, such as "we pay every refund out in cash". The code and the planted faults are the same as before.

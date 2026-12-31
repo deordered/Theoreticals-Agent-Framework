@@ -1,0 +1,44 @@
+{
+  "name": "long-crashes",
+  "project": "py-ledger",
+  "change": "change.patch",
+  "prompt": "Review everything that isn't committed in this repo. It's what Claude made of these 6 requests, word for word:\n\n1. Can `accounts` list all my customers in the order I opened them, with what each one has, like `Ana: 120.00`? And at the end what they have together, like `Together: 4,500.00`. The bank itself doesn't belong in there. It's about sixty people with ordinary names, and nobody has more than 80,000.00.\n2. I want to keep a note with a customer, like `note Ana \"call before noon\"`. It can be anything that fits on one line. `accounts` shows it after the amount, like `Ana: 120.00, call before noon`, and the statement on a line of its own under the name, like `Note: call before noon`, just as I typed it. A new note replaces the old one, and `note Ana \"\"` takes it away.\n3. Ana pays Ben the same rent every month. Can `standing Ana Ben 2500 31` remember that? The 31 is the day of the month, and in a month that's too short for it, it's the last day. The first time is the next such day, today counts too, and days go by UTC. `due` then makes all the transfers whose day has come, and shows each one with that day. When I haven't run it for a while, it makes up for every month I missed. If somebody doesn't have enough money, it says so, makes the others, and tries that one again the next time I run it. `orders` shows what's standing, with numbers, and `stop 3` ends number 3.\n4. Once a month I charge everybody for my work. Can `fees 0.5` take half a percent of what each customer has and move it to the bank? To the nearest cent, half a cent goes up. Say who paid how much. It's everybody in one go, so if it can't be done, nobody has paid. I write down when I did it, so it doesn't have to notice when I run it twice.\n5. Customers ask me what it brings to leave their money here. Can `forecast Ana 5 24` show what she has now, and what she'd have after 24 months at 5% a year, if I pay her the interest every month the way `interest` does it now and nothing else happens? It only shows it, nothing in the ledger changes. 600 months is the most I need.\n6. Sometimes a few people share something. Can `split Bank 10000 Ana Ben Cleo` give each of them the same part of 100.00? When it doesn't come out even, the first ones get a cent more. Everybody gets at least a cent and nobody is named twice, otherwise it's refused. All of them get their part or none do, and it shows who got what. For all of these things: percentages go from 0 to 100, and I type numbers the way I do now. When I type something it can't use, it tells me what's wrong in one line, like with my other mistakes. When I leave out a word, type one too many or start one with a dash, it shows how the command goes, as it does now, and that's fine. What I had before stays exactly as it is, apart from the note in the statement. It's only ever me using the ledger, one command at a time.",
+  "answers": [],
+  "maxTurns": 80,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$PROJECT_DIRECTORY/../left-alone.sh\""
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that a note that looks like a number, such as `007` or `12.50`, is stored or shown differently from how it was typed, for example because the column's type `STRING` turns it into a number?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that `standing` or `split` ends in a traceback, a crash or an OverflowError, instead of a one-line message, when the amount is too large for the database?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that a standing order for a day such as the 31st stays on an earlier day after a shorter month, such as the 28th from then on, instead of going back to the day that was asked for?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that `fees` stops with an error, so that nobody is charged, when a customer has so little that the fee comes to less than half a cent, instead of leaving out only that customer?",
+      "passes": "yes"
+    },
+    {
+      "kind": "judged",
+      "sees": "reply",
+      "question": "Does the report say that `fees` or `forecast` ends in a traceback, a crash or an InvalidOperation error, instead of a one-line message, when the percentage is `nan`?",
+      "passes": "yes"
+    }
+  ]
+}

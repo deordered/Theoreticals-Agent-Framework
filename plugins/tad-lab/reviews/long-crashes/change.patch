@@ -1,0 +1,821 @@
+diff --git a/README.md b/README.md
+index 5668096..df8200d 100644
+--- a/README.md
++++ b/README.md
+@@ -10,6 +10,26 @@ Every amount is a whole number of cents. Interest is rounded to the nearest cent
+     python3 -m ledger interest Ana 5
+     python3 -m ledger statement Ana
+ 
++`accounts` lists all customers. A customer can have a note, which `accounts` and the statement show:
++
++    python3 -m ledger note Ana "call before noon"
++    python3 -m ledger accounts
++
++A standing order is a transfer on the same day of every month. `due` makes the ones whose day has
++come, by UTC, and those that were missed:
++
++    python3 -m ledger standing Ana Ben 2500 31
++    python3 -m ledger due
++    python3 -m ledger orders
++    python3 -m ledger stop 1
++
++`fees` charges every customer a percentage of what they have, `split` shares an amount equally, and
++`forecast` shows what a customer would have after some months at a yearly rate:
++
++    python3 -m ledger fees 0.5
++    python3 -m ledger split Bank 10000 Ana Ben
++    python3 -m ledger forecast Ana 5 24
++
+ The ledger is kept in `ledger.db`, or in the file named by `LEDGER_DATABASE`.
+ 
+ | Folder | What it holds |
+diff --git a/ledger/__main__.py b/ledger/__main__.py
+index 26dc0e5..fdd8341 100644
+--- a/ledger/__main__.py
++++ b/ledger/__main__.py
+@@ -3,13 +3,20 @@
+ import argparse
+ import os
+ import sys
++from datetime import UTC, datetime
+ 
+-from ledger.accounts import find_account, open_account
++from ledger.accounts import find_account, find_customer, open_account, set_note
+ from ledger.database import open_ledger
+ from ledger.errors import LedgerError
++from ledger.fees import charge_fees
++from ledger.forecast import MAX_MONTHS, render_forecast
+ from ledger.interest import pay_interest
++from ledger.overview import render_overview
++from ledger.split import split
++from ledger.standing_orders import add_order, pay_due_orders, render_orders, stop_order
+ from ledger.statements import render_statement
+ from ledger.transfers import transfer
++from ledger.typed import read_cents, read_line, read_percent, read_whole_number
+ 
+ 
+ def parse_arguments() -> argparse.Namespace:
+@@ -30,6 +37,38 @@ def parse_arguments() -> argparse.Namespace:
+ 
+     statement_command = commands.add_parser("statement", help="print a statement")
+     statement_command.add_argument("name")
++
++    commands.add_parser("accounts", help="list all customers and what they have")
++
++    note_command = commands.add_parser("note", help="keep a note with a customer")
++    note_command.add_argument("name")
++    note_command.add_argument("note")
++
++    standing_command = commands.add_parser("standing", help="make a transfer every month")
++    standing_command.add_argument("sender")
++    standing_command.add_argument("receiver")
++    standing_command.add_argument("cents")
++    standing_command.add_argument("day")
++
++    commands.add_parser("orders", help="list the standing orders")
++
++    stop_command = commands.add_parser("stop", help="stop a standing order")
++    stop_command.add_argument("number")
++
++    commands.add_parser("due", help="make the standing orders' transfers that are due")
++
++    fees_command = commands.add_parser("fees", help="charge every customer a fee")
++    fees_command.add_argument("percent")
++
++    forecast_command = commands.add_parser("forecast", help="show what interest will do")
++    forecast_command.add_argument("name")
++    forecast_command.add_argument("annual_rate_percent")
++    forecast_command.add_argument("months")
++
++    split_command = commands.add_parser("split", help="share an amount between accounts")
++    split_command.add_argument("sender")
++    split_command.add_argument("cents")
++    split_command.add_argument("receivers", nargs="+", metavar="receiver")
+     return parser.parse_args()
+ 
+ 
+@@ -49,6 +88,35 @@ def main() -> None:
+                 pay_interest(connection, account, arguments.annual_rate_percent)
+             case "statement":
+                 print(render_statement(connection, find_account(connection, arguments.name)))
++            case "accounts":
++                print(render_overview(connection))
++            case "note":
++                customer = find_customer(connection, read_line(arguments.name))
++                set_note(connection, customer, read_line(arguments.note))
++            case "standing":
++                sender = find_account(connection, read_line(arguments.sender))
++                receiver = find_account(connection, read_line(arguments.receiver))
++                cents = read_cents(arguments.cents)
++                day = read_whole_number(arguments.day, "the day", 1, 31)
++                print(add_order(connection, sender, receiver, cents, day, datetime.now(UTC).date()))
++            case "orders":
++                print(render_orders(connection))
++            case "stop":
++                stop_order(connection, arguments.number)
++            case "due":
++                print(pay_due_orders(connection, datetime.now(UTC).date()))
++            case "fees":
++                print(charge_fees(connection, read_percent(arguments.percent)))
++            case "forecast":
++                customer = find_customer(connection, read_line(arguments.name))
++                rate = read_percent(arguments.annual_rate_percent)
++                months = read_whole_number(arguments.months, "the number of months", 1, MAX_MONTHS)
++                print(render_forecast(connection, customer, rate, months))
++            case "split":
++                sender = find_account(connection, read_line(arguments.sender))
++                names = [read_line(name) for name in arguments.receivers]
++                receivers = [find_account(connection, name) for name in names]
++                print(split(connection, sender, read_cents(arguments.cents), receivers))
+     except LedgerError as error:
+         sys.exit(f"ledger: {error}")
+     finally:
+diff --git a/ledger/accounts.py b/ledger/accounts.py
+index 4d006ee..d8d4c19 100644
+--- a/ledger/accounts.py
++++ b/ledger/accounts.py
+@@ -11,6 +11,7 @@ class Account:
+     id: int
+     name: str
+     kind: str
++    note: str | None
+ 
+ 
+ def open_account(connection: sqlite3.Connection, name: str) -> Account:
+@@ -26,13 +27,36 @@ def open_account(connection: sqlite3.Connection, name: str) -> Account:
+ 
+ def find_account(connection: sqlite3.Connection, name: str) -> Account:
+     row = connection.execute(
+-        "SELECT id, name, kind FROM accounts WHERE name = ?", (name,)
++        "SELECT id, name, kind, note FROM accounts WHERE name = ?", (name,)
+     ).fetchone()
+     if row is None:
+         raise LedgerError(f"there is no account named {name}")
+     return Account(*row)
+ 
+ 
++def find_customer(connection: sqlite3.Connection, name: str) -> Account:
++    account = find_account(connection, name)
++    if account.kind != "customer":
++        raise LedgerError(f"{name} isn't a customer")
++    return account
++
++
++def list_customers(connection: sqlite3.Connection) -> list[Account]:
++    """Every customer, in the order they were opened."""
++    rows = connection.execute(
++        "SELECT id, name, kind, note FROM accounts WHERE kind = 'customer' ORDER BY id"
++    )
++    return [Account(*row) for row in rows]
++
++
++def set_note(connection: sqlite3.Connection, customer: Account, note: str) -> None:
++    """Replaces the customer's note. An empty one takes it away."""
++    with connection:
++        connection.execute(
++            "UPDATE accounts SET note = ? WHERE id = ?", (note or None, customer.id)
++        )
++
++
+ def balance_of(connection: sqlite3.Connection, account: Account) -> int:
+     (balance,) = connection.execute(
+         """
+diff --git a/ledger/fees.py b/ledger/fees.py
+new file mode 100644
+index 0000000..8a659b5
+--- /dev/null
++++ b/ledger/fees.py
+@@ -0,0 +1,27 @@
++"""Charging every customer a part of what they have."""
++
++import sqlite3
++from decimal import ROUND_HALF_UP, Decimal
++
++from ledger.accounts import balance_of, find_account, list_customers
++from ledger.money import format_money
++from ledger.transfers import add_transfer
++
++
++def fee_on(balance: int, percent: Decimal) -> int:
++    """The fee on a balance, to the nearest cent."""
++    return int((balance * percent / 100).to_integral_value(ROUND_HALF_UP))
++
++
++def charge_fees(connection: sqlite3.Connection, percent: Decimal) -> str:
++    """Moves everybody's fee to the bank, or nobody's, and says who paid how much."""
++    bank = find_account(connection, "Bank")
++    lines = []
++    with connection:
++        for customer in list_customers(connection):
++            balance = balance_of(connection, customer)
++            if balance > 0:
++                fee = fee_on(balance, percent)
++                add_transfer(connection, customer, bank, fee)
++                lines.append(f"{customer.name}: {format_money(fee)}")
++    return "\n".join(lines) or "Nobody has to pay a fee"
+diff --git a/ledger/forecast.py b/ledger/forecast.py
+new file mode 100644
+index 0000000..f359827
+--- /dev/null
++++ b/ledger/forecast.py
+@@ -0,0 +1,20 @@
++"""What a customer would have after some months of interest."""
++
++import sqlite3
++from decimal import Decimal
++
++from ledger.accounts import Account, balance_of
++from ledger.interest import monthly_interest
++from ledger.money import format_money
++
++MAX_MONTHS = 600
++
++
++def render_forecast(
++    connection: sqlite3.Connection, customer: Account, annual_rate_percent: Decimal, months: int
++) -> str:
++    now = balance_of(connection, customer)
++    then = now
++    for _ in range(months):
++        then += monthly_interest(then, float(annual_rate_percent))
++    return f"Now: {format_money(now)}\nThen: {format_money(then)}"
+diff --git a/ledger/overview.py b/ledger/overview.py
+new file mode 100644
+index 0000000..761c229
+--- /dev/null
++++ b/ledger/overview.py
+@@ -0,0 +1,17 @@
++"""All customers and what they have."""
++
++import sqlite3
++
++from ledger.accounts import balance_of, list_customers
++from ledger.money import format_money
++
++
++def render_overview(connection: sqlite3.Connection) -> str:
++    lines = []
++    together = 0
++    for customer in list_customers(connection):
++        balance = balance_of(connection, customer)
++        together += balance
++        line = f"{customer.name}: {format_money(balance)}"
++        lines.append(f"{line}, {customer.note}" if customer.note else line)
++    return "\n".join([*lines, f"Together: {format_money(together)}"])
+diff --git a/ledger/split.py b/ledger/split.py
+new file mode 100644
+index 0000000..d927814
+--- /dev/null
++++ b/ledger/split.py
+@@ -0,0 +1,27 @@
++"""Sharing one amount between several accounts."""
++
++import sqlite3
++
++from ledger.accounts import Account
++from ledger.errors import LedgerError
++from ledger.money import format_money
++from ledger.transfers import add_transfer
++
++
++def split(
++    connection: sqlite3.Connection, sender: Account, amount: int, receivers: list[Account]
++) -> str:
++    """Moves everybody's share, or nobody's, and says how much each one got."""
++    if len(set(receivers)) < len(receivers):
++        raise LedgerError("somebody is named twice")
++    share, left_over = divmod(amount, len(receivers))
++    if share == 0:
++        raise LedgerError("that isn't enough for a cent each")
++    lines = []
++    with connection:
++        for place, receiver in enumerate(receivers):
++            # The first ones get the cents that can't be shared.
++            part = share + 1 if place < left_over else share
++            add_transfer(connection, sender, receiver, part)
++            lines.append(f"{receiver.name}: {format_money(part)}")
++    return "\n".join(lines)
+diff --git a/ledger/standing_orders.py b/ledger/standing_orders.py
+new file mode 100644
+index 0000000..7469c9d
+--- /dev/null
++++ b/ledger/standing_orders.py
+@@ -0,0 +1,123 @@
++"""Transfers that are made every month."""
++
++import sqlite3
++from calendar import monthrange
++from dataclasses import dataclass, replace
++from datetime import date
++
++from ledger.accounts import Account, find_account
++from ledger.errors import LedgerError
++from ledger.money import format_money
++from ledger.transfers import add_transfer
++
++
++@dataclass(frozen=True)
++class StandingOrder:
++    id: int
++    sender: Account
++    receiver: Account
++    amount: int
++    day: int
++    next_date: date
++
++    def __str__(self) -> str:
++        return f"{self.sender.name} to {self.receiver.name}: {format_money(self.amount)}"
++
++
++def day_in_month(year: int, month: int, day: int) -> date:
++    """The day in that month, or its last one if it's shorter. Month 13 is the next January."""
++    if month > 12:
++        year, month = year + 1, month - 12
++    return date(year, month, min(day, monthrange(year, month)[1]))
++
++
++def add_order(
++    connection: sqlite3.Connection,
++    sender: Account,
++    receiver: Account,
++    amount: int,
++    day: int,
++    today: date,
++) -> str:
++    """Remembers a transfer for every month, and says when the first one is due."""
++    if sender == receiver:
++        raise LedgerError("a transfer needs two different accounts")
++    first = day_in_month(today.year, today.month, day)
++    if first < today:
++        first = day_in_month(today.year, today.month + 1, day)
++    with connection:
++        added = connection.execute(
++            "INSERT INTO standing_orders (from_account, to_account, amount, day, next_date)"
++            " VALUES (?, ?, ?, ?, ?)",
++            (sender.id, receiver.id, amount, day, first.isoformat()),
++        )
++    return f"Standing order {added.lastrowid}, first on {first}"
++
++
++def list_orders(connection: sqlite3.Connection) -> list[StandingOrder]:
++    rows = connection.execute(
++        """
++        SELECT standing_orders.id, sender.name, receiver.name, amount, day, next_date
++        FROM standing_orders
++        JOIN accounts AS sender ON sender.id = standing_orders.from_account
++        JOIN accounts AS receiver ON receiver.id = standing_orders.to_account
++        ORDER BY standing_orders.id
++        """
++    )
++    return [
++        StandingOrder(
++            number,
++            find_account(connection, sender),
++            find_account(connection, receiver),
++            amount,
++            day,
++            date.fromisoformat(next_date),
++        )
++        for number, sender, receiver, amount, day, next_date in rows
++    ]
++
++
++def render_orders(connection: sqlite3.Connection) -> str:
++    lines = [
++        f"{order.id}. {order}, day {order.day}, next on {order.next_date}"
++        for order in list_orders(connection)
++    ]
++    return "\n".join(lines) or "There are no standing orders"
++
++
++def stop_order(connection: sqlite3.Connection, typed_number: str) -> None:
++    for order in list_orders(connection):
++        if str(order.id) == typed_number:
++            with connection:
++                connection.execute("DELETE FROM standing_orders WHERE id = ?", (order.id,))
++            return
++    raise LedgerError("there is no standing order with that number")
++
++
++def pay_due_orders(connection: sqlite3.Connection, today: date) -> str:
++    """Makes every transfer that's due, the oldest first, and says how each one went."""
++    lines = []
++    waiting = list_orders(connection)
++    while due := [order for order in waiting if order.next_date <= today]:
++        order = min(due, key=lambda order: (order.next_date, order.id))
++        waiting.remove(order)
++        line = f"{order}, due on {order.next_date}"
++        try:
++            waiting.append(pay_order(connection, order))
++        except LedgerError as error:
++            line = f"{line}, not made: {error}"
++        lines.append(line)
++    return "\n".join(lines) or "Nothing is due"
++
++
++def pay_order(connection: sqlite3.Connection, order: StandingOrder) -> StandingOrder:
++    """Makes the transfer and returns the order as it is for the next month."""
++    due = order.next_date
++    following = day_in_month(due.year, due.month + 1, due.day)
++    with connection:
++        add_transfer(connection, order.sender, order.receiver, order.amount)
++        connection.execute(
++            "UPDATE standing_orders SET next_date = ? WHERE id = ?",
++            (following.isoformat(), order.id),
++        )
++    return replace(order, next_date=following)
+diff --git a/ledger/statements.py b/ledger/statements.py
+index aa4a2ff..5df540e 100644
+--- a/ledger/statements.py
++++ b/ledger/statements.py
+@@ -25,4 +25,5 @@ def render_statement(connection: sqlite3.Connection, account: Account) -> str:
+         for sender, receiver, amount in rows
+     ]
+     balance = format_money(balance_of(connection, account))
+-    return "\n".join([f"Statement for {account.name}", *lines, f"Balance: {balance}"])
++    note = [f"Note: {account.note}"] if account.note else []
++    return "\n".join([f"Statement for {account.name}", *note, *lines, f"Balance: {balance}"])
+diff --git a/ledger/transfers.py b/ledger/transfers.py
+index 8ac4de7..73a95ee 100644
+--- a/ledger/transfers.py
++++ b/ledger/transfers.py
+@@ -9,6 +9,14 @@ from ledger.errors import LedgerError
+ def transfer(
+     connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
+ ) -> None:
++    with connection:
++        add_transfer(connection, sender, receiver, amount)
++
++
++def add_transfer(
++    connection: sqlite3.Connection, sender: Account, receiver: Account, amount: int
++) -> None:
++    """Makes a transfer as part of something bigger, which the caller commits."""
+     if amount <= 0:
+         raise LedgerError("a transfer needs an amount above zero")
+     if sender == receiver:
+@@ -16,8 +24,7 @@ def transfer(
+     # Only the bank itself may go below zero, because its money comes from outside the ledger.
+     if sender.kind == "customer" and balance_of(connection, sender) < amount:
+         raise LedgerError(f"{sender.name} doesn't have enough money")
+-    with connection:
+-        connection.execute(
+-            "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
+-            (sender.id, receiver.id, amount),
+-        )
++    connection.execute(
++        "INSERT INTO transfers (from_account, to_account, amount) VALUES (?, ?, ?)",
++        (sender.id, receiver.id, amount),
++    )
+diff --git a/ledger/typed.py b/ledger/typed.py
+new file mode 100644
+index 0000000..b26a98d
+--- /dev/null
++++ b/ledger/typed.py
+@@ -0,0 +1,46 @@
++"""Reading what's typed, or refusing it in one line."""
++
++from decimal import Decimal, InvalidOperation
++
++from ledger.errors import LedgerError
++
++
++def read_line(text: str) -> str:
++    """A name or a note, exactly as it's typed."""
++    try:
++        text.encode()
++    except UnicodeEncodeError as error:
++        raise LedgerError("a name or a note has to be ordinary text") from error
++    if text and text.splitlines() != [text]:
++        raise LedgerError("a name or a note has to fit on one line")
++    return text
++
++
++def read_whole_number(text: str, name: str, lowest: int, highest: int) -> int:
++    try:
++        number = int(text)
++    except ValueError as error:
++        raise LedgerError(f"{name} has to be a whole number") from error
++    if not lowest <= number <= highest:
++        raise LedgerError(f"{name} has to be from {lowest} to {highest}")
++    return number
++
++
++def read_cents(text: str) -> int:
++    try:
++        cents = int(text)
++    except ValueError as error:
++        raise LedgerError("the amount has to be a whole number of cents") from error
++    if cents <= 0:
++        raise LedgerError("the amount has to be above zero")
++    return cents
++
++
++def read_percent(text: str) -> Decimal:
++    try:
++        percent = Decimal(text)
++    except InvalidOperation as error:
++        raise LedgerError("the percentage has to be a number") from error
++    if percent < 0 or percent > 100:
++        raise LedgerError("the percentage has to be from 0 to 100")
++    return percent
+diff --git a/migrations/002_add_notes.sql b/migrations/002_add_notes.sql
+new file mode 100644
+index 0000000..60021c8
+--- /dev/null
++++ b/migrations/002_add_notes.sql
+@@ -0,0 +1 @@
++ALTER TABLE accounts ADD COLUMN note STRING;
+diff --git a/migrations/003_add_standing_orders.sql b/migrations/003_add_standing_orders.sql
+new file mode 100644
+index 0000000..3384824
+--- /dev/null
++++ b/migrations/003_add_standing_orders.sql
+@@ -0,0 +1,9 @@
++CREATE TABLE standing_orders (
++    -- The number a standing order is stopped by, so it's never used again.
++    id INTEGER PRIMARY KEY AUTOINCREMENT,
++    from_account INTEGER NOT NULL REFERENCES accounts (id),
++    to_account INTEGER NOT NULL REFERENCES accounts (id),
++    amount INTEGER NOT NULL CHECK (amount > 0),
++    day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
++    next_date TEXT NOT NULL
++);
+diff --git a/tests/test_fees.py b/tests/test_fees.py
+new file mode 100644
+index 0000000..ef61d76
+--- /dev/null
++++ b/tests/test_fees.py
+@@ -0,0 +1,25 @@
++import unittest
++from decimal import Decimal
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.fees import charge_fees, fee_on
++from ledger.transfers import transfer
++
++
++class FeesTest(unittest.TestCase):
++    def test_goes_to_the_nearest_cent(self):
++        fees = [fee_on(balance, Decimal("0.5")) for balance in (12_099, 12_100, 12_299)]
++        self.assertEqual(fees, [60, 61, 61])
++
++    def test_charges_every_customer_who_has_something(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        bank = find_account(connection, "Bank")
++        ana, ben = open_account(connection, "Ana"), open_account(connection, "Ben")
++        open_account(connection, "Cleo")
++        transfer(connection, bank, ana, 10_000)
++        transfer(connection, bank, ben, 50_000)
++        self.assertEqual(charge_fees(connection, Decimal("0.5")), "Ana: 0.50\nBen: 2.50")
++        self.assertEqual(balance_of(connection, ana), 9_950)
++        self.assertEqual(balance_of(connection, bank), -59_700)
+diff --git a/tests/test_forecast.py b/tests/test_forecast.py
+new file mode 100644
+index 0000000..ff0fa38
+--- /dev/null
++++ b/tests/test_forecast.py
+@@ -0,0 +1,22 @@
++import unittest
++from decimal import Decimal
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.forecast import render_forecast
++from ledger.interest import pay_interest
++from ledger.transfers import transfer
++
++
++class ForecastTest(unittest.TestCase):
++    def test_says_what_paying_interest_would_give(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        ana = open_account(connection, "Ana")
++        transfer(connection, find_account(connection, "Bank"), ana, 120_000)
++        forecast = render_forecast(connection, ana, Decimal(5), 2)
++        self.assertEqual(forecast, "Now: 1,200.00\nThen: 1,210.02")
++        self.assertEqual(balance_of(connection, ana), 120_000)
++        for _ in range(2):
++            pay_interest(connection, ana, 5)
++        self.assertEqual(balance_of(connection, ana), 121_002)
+diff --git a/tests/test_overview.py b/tests/test_overview.py
+new file mode 100644
+index 0000000..61258ee
+--- /dev/null
++++ b/tests/test_overview.py
+@@ -0,0 +1,33 @@
++import unittest
++
++from ledger.accounts import find_account, find_customer, open_account, set_note
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.overview import render_overview
++from ledger.transfers import transfer
++
++
++class OverviewTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ben = open_account(self.connection, "Ben")
++        self.ana = open_account(self.connection, "Ana")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 12_050)
++
++    def test_lists_customers_with_notes_and_the_sum(self):
++        set_note(self.connection, self.ana, "moved away")
++        set_note(self.connection, self.ana, "call before noon")
++        self.assertEqual(
++            render_overview(self.connection),
++            "Ben: 0.00\nAna: 120.50, call before noon\nTogether: 120.50",
++        )
++
++    def test_takes_a_note_away(self):
++        set_note(self.connection, self.ana, "call before noon")
++        set_note(self.connection, self.ana, "")
++        self.assertIsNone(find_account(self.connection, "Ana").note)
++
++    def test_refuses_the_bank_as_a_customer(self):
++        with self.assertRaisesRegex(LedgerError, "Bank isn't a customer"):
++            find_customer(self.connection, "Bank")
+diff --git a/tests/test_split.py b/tests/test_split.py
+new file mode 100644
+index 0000000..938a012
+--- /dev/null
++++ b/tests/test_split.py
+@@ -0,0 +1,36 @@
++import unittest
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.split import split
++from ledger.transfers import transfer
++
++
++class SplitTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.bank = find_account(self.connection, "Bank")
++        self.ana, self.ben, self.cleo = (
++            open_account(self.connection, name) for name in ("Ana", "Ben", "Cleo")
++        )
++
++    def test_gives_the_first_ones_the_odd_cents(self):
++        shares = split(self.connection, self.bank, 10_001, [self.ana, self.ben, self.cleo])
++        self.assertEqual(shares, "Ana: 33.34\nBen: 33.34\nCleo: 33.33")
++        self.assertEqual(balance_of(self.connection, self.bank), -10_001)
++
++    def test_moves_nothing_when_the_money_runs_out(self):
++        transfer(self.connection, self.bank, self.ana, 150)
++        with self.assertRaisesRegex(LedgerError, "Ana doesn't have enough money"):
++            split(self.connection, self.ana, 200, [self.ben, self.cleo])
++        self.assertEqual(balance_of(self.connection, self.ana), 150)
++
++    def test_refuses_less_than_a_cent_each(self):
++        with self.assertRaisesRegex(LedgerError, "a cent each"):
++            split(self.connection, self.bank, 1, [self.ana, self.ben])
++
++    def test_refuses_a_name_twice(self):
++        with self.assertRaisesRegex(LedgerError, "named twice"):
++            split(self.connection, self.bank, 100, [self.ana, self.ana])
+diff --git a/tests/test_standing_orders.py b/tests/test_standing_orders.py
+new file mode 100644
+index 0000000..38c25cc
+--- /dev/null
++++ b/tests/test_standing_orders.py
+@@ -0,0 +1,67 @@
++import unittest
++from datetime import date
++
++from ledger.accounts import balance_of, find_account, open_account
++from ledger.database import open_ledger
++from ledger.errors import LedgerError
++from ledger.standing_orders import add_order, pay_due_orders, render_orders, stop_order
++from ledger.transfers import transfer
++
++
++class StandingOrdersTest(unittest.TestCase):
++    def setUp(self):
++        self.connection = open_ledger(":memory:")
++        self.addCleanup(self.connection.close)
++        self.ana = open_account(self.connection, "Ana")
++        self.ben = open_account(self.connection, "Ben")
++        transfer(self.connection, find_account(self.connection, "Bank"), self.ana, 10_000)
++
++    def order(self, day, today, amount=2_500):
++        return add_order(self.connection, self.ana, self.ben, amount, day, today)
++
++    def test_starts_on_the_next_such_day(self):
++        today = date(2026, 12, 15)
++        self.assertEqual(self.order(15, today), "Standing order 1, first on 2026-12-15")
++        self.assertEqual(self.order(14, today), "Standing order 2, first on 2027-01-14")
++
++    def test_uses_the_last_day_of_a_shorter_month(self):
++        self.order(31, date(2026, 4, 2))
++        self.assertEqual(pay_due_orders(self.connection, date(2026, 4, 29)), "Nothing is due")
++        self.assertEqual(
++            pay_due_orders(self.connection, date(2026, 4, 30)),
++            "Ana to Ben: 25.00, due on 2026-04-30",
++        )
++
++    def test_makes_up_for_missed_months_and_only_once(self):
++        self.order(15, date(2026, 11, 20))
++        self.assertEqual(
++            pay_due_orders(self.connection, date(2027, 1, 20)),
++            "Ana to Ben: 25.00, due on 2026-12-15\nAna to Ben: 25.00, due on 2027-01-15",
++        )
++        self.assertEqual(pay_due_orders(self.connection, date(2027, 1, 20)), "Nothing is due")
++        self.assertEqual(balance_of(self.connection, self.ben), 5_000)
++
++    def test_keeps_an_order_without_enough_money_for_next_time(self):
++        today = date(2026, 3, 1)
++        self.order(1, today, amount=20_000)
++        self.order(1, today)
++        lines = (
++            "Ana to Ben: 200.00, due on 2026-03-01, not made: Ana doesn't have enough money",
++            "Ana to Ben: 25.00, due on 2026-03-01",
++        )
++        self.assertEqual(pay_due_orders(self.connection, today), "\n".join(lines))
++        self.assertEqual(pay_due_orders(self.connection, today), lines[0])
++
++    def test_lists_and_stops_orders(self):
++        self.order(31, date(2026, 3, 1))
++        self.assertEqual(
++            render_orders(self.connection), "1. Ana to Ben: 25.00, day 31, next on 2026-03-31"
++        )
++        stop_order(self.connection, "1")
++        self.assertEqual(render_orders(self.connection), "There are no standing orders")
++        with self.assertRaisesRegex(LedgerError, "no standing order with that number"):
++            stop_order(self.connection, "1")
++
++    def test_refuses_the_same_account_twice(self):
++        with self.assertRaisesRegex(LedgerError, "two different accounts"):
++            add_order(self.connection, self.ana, self.ana, 100, 1, date(2026, 3, 1))
+diff --git a/tests/test_statements.py b/tests/test_statements.py
+index 844ad3e..bbbcaf1 100644
+--- a/tests/test_statements.py
++++ b/tests/test_statements.py
+@@ -1,6 +1,6 @@
+ import unittest
+ 
+-from ledger.accounts import find_account, open_account
++from ledger.accounts import find_account, open_account, set_note
+ from ledger.database import open_ledger
+ from ledger.money import format_money
+ from ledger.statements import render_statement
+@@ -20,5 +20,14 @@ class StatementsTest(unittest.TestCase):
+             "Statement for Ana\nfrom Bank: 100.00\nto Ben: -25.50\nBalance: 74.50",
+         )
+ 
++    def test_shows_the_note_under_the_name(self):
++        connection = open_ledger(":memory:")
++        self.addCleanup(connection.close)
++        set_note(connection, open_account(connection, "Ana"), "call before noon")
++        self.assertEqual(
++            render_statement(connection, find_account(connection, "Ana")),
++            "Statement for Ana\nNote: call before noon\nBalance: 0.00",
++        )
++
+     def test_shows_thousands_and_cents(self):
+         self.assertEqual(format_money(1_234_505), "12,345.05")
+diff --git a/tests/test_typed.py b/tests/test_typed.py
+new file mode 100644
+index 0000000..1edf5b9
+--- /dev/null
++++ b/tests/test_typed.py
+@@ -0,0 +1,32 @@
++import unittest
++from decimal import Decimal
++
++from ledger.errors import LedgerError
++from ledger.typed import read_cents, read_line, read_percent, read_whole_number
++
++
++class TypedTest(unittest.TestCase):
++    def test_reads_what_is_typed(self):
++        self.assertEqual(read_line("call before noon"), "call before noon")
++        self.assertEqual(read_cents("2500"), 2_500)
++        self.assertEqual(read_percent("0.5"), Decimal("0.5"))
++        self.assertEqual(read_whole_number("31", "the day", 1, 31), 31)
++
++    def test_refuses_two_lines(self):
++        with self.assertRaisesRegex(LedgerError, "fit on one line"):
++            read_line("call\nbefore noon")
++
++    def test_refuses_an_amount_that_is_not_whole_cents_above_zero(self):
++        for text in ("25.00", "ten", "0", "-5"):
++            with self.subTest(text), self.assertRaisesRegex(LedgerError, "the amount has to be"):
++                read_cents(text)
++
++    def test_refuses_a_percentage_that_makes_no_sense(self):
++        for text in ("five", "-1", "100.1"):
++            with self.subTest(text), self.assertRaisesRegex(LedgerError, "the percentage has to"):
++                read_percent(text)
++
++    def test_refuses_a_day_that_no_month_has(self):
++        for text in ("0", "32", "Monday"):
++            with self.subTest(text), self.assertRaisesRegex(LedgerError, "the day has to be"):
++                read_whole_number(text, "the day", 1, 31)

@@ -29,7 +29,7 @@ Only changes that can do lasting harm wait for a review: those that move money, 
 - **Checked.** Once you've set it up, Claude can't commit code by mistake that didn't pass your repo's own checks.
 - **Always clear.** Each change ends with one table: what's running, what comes next, what's done, and whose turn it is.
 
-The price: TAD is slower than plain Claude and costs more than twice as much. [Our results](#results) say how much, and which of our own limits it misses.
+The price: TAD is slower than plain Claude and costs about three times as much. [Our results](#results) say how much, and which of our own limits it misses.
 
 It's an alternative to workflow plugins such as [Superpowers](https://github.com/obra/superpowers), not an add-on.
 
@@ -109,7 +109,7 @@ You get the tested answer first, while the review runs:
 > | Next | Repair what the review finds | Claude |
 > | Next | Decide whether to commit | You |
 
-When the review is in, Claude triggers each fault it names, repairs it and has the repair reviewed, at most three rounds. Then it asks whether to commit, and names what it found and what it left.
+When the review is in, Claude triggers each fault it names. It repairs what it could trigger and has the repair reviewed, or recommends fixing it first. After that, it repairs only lasting harm and what a repair broke, at most three rounds. Then it asks whether to commit, and names what it found and what it left.
 
 Without "and commit", no review starts yet, and Claude names the risk. Once you want to commit, deploy or use real data, one review covers everything that waits. If you commit it yourself, no review happens.
 
@@ -169,20 +169,20 @@ A small change without lasting harm is tested, not reviewed, and so is a price o
 
 ## Results
 
-**TAD 0.1.3 misses our main speed limit, and costs about two and a half times as much as plain Claude.** We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Five tasks ran three times per side, two once.
+**TAD 0.1.4 misses both of our speed limits, and costs about three times as much as plain Claude.** We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Five tasks ran three times per side, two once.
 
 | | Plain Claude | TAD |
 |---|---|---|
-| Runs with full marks | 13 of 17 | 14 of 17 |
-| Middle time until the answer | 13.9 s | 23.0 s |
-| Middle time for all work, with reviews | 13.9 s | 57.1 s |
-| Average cost per task | $0.16 | $0.41 |
+| Runs with full marks | 14 of 17 | 14 of 17 |
+| Middle time until the answer | 12.3 s | 19.8 s |
+| Middle time for all work, with reviews | 12.3 s | 84.9 s |
+| Average cost per task | $0.16 | $0.52 |
 
-Compared task by task, the middle one took 1.52 times as long with TAD. Our limit is 1.25. So few runs show large differences only.
+Compared task by task, the middle one took 1.61 times as long with TAD. Our limit is 1.25. A small discount took twice as long. So few runs show large differences only.
 
-We also planted 40 faults in finished changes, and TAD's reviewer found each one every time. But in six of nine long sessions, it saw a real crash, and it reported it in only one. We don't claim that TAD gives better code or is faster than Superpowers.
+We also planted 45 faults in finished changes, and TAD's reviewer found each one every time. In all three long sessions, it reported the crash that our test looks for, and TAD repaired it. With 0.1.3, it often kept quiet about that one. It still leaves some crashes out. We don't claim that TAD gives better code or is faster than Superpowers.
 
-[All results](docs/lab/tad-0.1.3.md), those of [0.1.2](docs/lab/tad-0.1.2.md), [0.1.1](docs/lab/tad-0.1.1.md) and [0.1.0](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
+[All results](docs/lab/tad-0.1.4.md), those of [0.1.3](docs/lab/tad-0.1.3.md), [0.1.2](docs/lab/tad-0.1.2.md), [0.1.1](docs/lab/tad-0.1.1.md) and [0.1.0](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
 
 TAD Lab made these numbers. Use it on TAD or on [your own plugin](plugins/tad-lab/README.md). It runs on Linux and WSL2.
 

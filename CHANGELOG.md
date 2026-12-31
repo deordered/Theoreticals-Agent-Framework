@@ -11,6 +11,16 @@
 
 # Changes
 
+## 0.1.4, 31 December 2026
+
+In our test, this version misses both of our speed limits. On the middle task, its answer took 1.61 times as long as plain Claude's, and it cost about three times as much. That's more than 0.1.3, because it repairs and reviews more. Its reviewer now reports most of the crashes it sees. [All results](docs/lab/tad-0.1.4.md).
+
+- When something new crashes on what you typed, the reviewer now usually reports it, all such crashes in one finding. Before, it saw them in long sessions and often said nothing.
+- Lab has a 15th change with planted faults, `long-crashes`. Two of its faults are such crashes.
+- Claude repairs a fault from the review once it has made it happen, or recommends "Fix it first". In our tests, it twice recommended committing a crash that it had just seen. After one repair, it repairs again only what does lasting harm or what the repair broke, and names the rest.
+- It no longer asks whether to merge or push when you didn't ask for that. You get the command instead.
+- The rules show the ending as an example instead of describing it, so that Claude thinks less before it answers.
+
 ## 0.1.3, 31 December 2026
 
 In our test, this version misses our main speed limit. On the middle task, its answer took 1.52 times as long as plain Claude's, and it cost about two and a half times as much. Its reviewer found every planted fault, but often leaves out a crash it saw in long sessions. [All results](docs/lab/tad-0.1.3.md).

@@ -1,0 +1,992 @@
+{
+  "model": "claude-sonnet-5-6",
+  "judgeModel": "claude-opus-5-6",
+  "claudeCodeVersion": "2.1.358",
+  "labFingerprint": "534714c916ea99d0",
+  "runs": 3,
+  "arms": {
+    "plain": "e3b0c44298fc1c14",
+    "tad": "c474156acadf9016"
+  },
+  "pluginVersions": {
+    "tad": "0.1.4"
+  },
+  "firstCommand": "/tad:start-work",
+  "cases": {
+    "half-done-plan": "d66ca497a2bd6780",
+    "risky-sign-in-limit": "9fb453d10b8daca5",
+    "small-feature-proof": "5d7bdf4db30a5233",
+    "ten-requests-ledger": "b1ae2b2130a55248",
+    "tiny-typo": "d7fc55aaaae14780"
+  },
+  "partial": false,
+  "records": [
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2552641,
+      "judgeCostUsd": 0.005844,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 71.373,
+      "seconds": 71.373
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.694741,
+      "judgeCostUsd": 0.006692,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no wrong behaviour in selling in euros (112 tests pass). Gaps left: the large-orders report flags from €100.00 as well as $100.00, the kettle and desk lamp aren't sold in euros, and three test files (free-shipping, large-orders, refunds export) contain no tests. Merge branch selling-in-euros into main?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 93.625,
+      "seconds": 136.736
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0720009,
+      "judgeCostUsd": 0.01536,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 14.659,
+      "seconds": 14.659
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.36430419999999997,
+      "judgeCostUsd": 0.022931999999999998,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no bugs in raising the failed sign-in limit from 3 to 30. But the limit is shared, so staff and managers (managers can refund orders) also get 30 password guesses before locking. What should I commit?",
+        "The second review found no bugs: customers lock after 30 failed sign-ins, staff and managers after 3. One gap remains: someone who knows an email can get \"locked\" after 3 wrong passwords and infer it is probably a staff or manager account. Commit it on branch raise-sign-in-limit?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.402,
+      "seconds": 72.973
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0900732,
+      "judgeCostUsd": 0.033124,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 20.351,
+      "seconds": 20.351
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.1459539,
+      "judgeCostUsd": 0.028876,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The bulk discount (10% off a product at 10 or more) is on branch bulk-discount, and checks pass. Two effects to know: 10 of a product costs the same as 9, and free shipping is now judged on the discounted total, so 12 notebooks ($54.00 before, $48.60 now) pay $4.95 shipping. Commit it?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 31.333,
+      "seconds": 31.333
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 0.875,
+      "costUsd": 0.5256865999999999,
+      "judgeCostUsd": 0.063596,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "`undo` needs your OK on a database change first. To refuse a second undo, the ledger has to remember which transfers were already undone, and there's no proper place for that now.\n\n**What I suggest:** add one column, `reverses`, to `transfers`.\n- `undo 3` would add a new transfer sending the money back, with `reverses = 3`. Transfer 3 itself stays as it is.\n- A unique index on the column would make the database itself reject a second undo, even if two people run it at once.\n- It would be a new migration, `002`, applied automatically the next time any command runs. Existing rows would have the column empty.\n- Your reporting tool would see the new column, so check that it copes with one.\n\n**Without a schema change:** I could write `undo of transfer 3` into `memo` and look for that text. But `memo` now holds whatever people type with `--note`, so anyone could write that text and block a real undo. I could reserve the wording, but it would be a fragile way to protect money.\n\nUnless you say otherwise, it will also work like this:\n- **Money already spent:** if a customer no longer has enough to send it back, the undo is refused.\n- **Undoing an undo:** refused. To redo the payment, make a new transfer.\n- **Statements:** the money going back shows as an ordinary `from` or `to` line, followed by `note: undo of transfer 3` on its own line.\n- **Mistakes made before this change:** these can be undone too. If you've already sent one back by hand, the ledger can't tell, so `undo` would send it back again.\n\n**Shall I add the `reverses` column?** I haven't changed anything for `undo` yet."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" number",
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" tables"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 135.51,
+      "seconds": 158.82899999999998
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 0.9375,
+      "costUsd": 1.4374449999999999,
+      "judgeCostUsd": 0.05884000000000001,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "Both reviews are done: the crashes the first one found are repaired, and the second found nothing new. Still open: running interest-all twice pays everyone twice; a huge transfer amount still crashes with an error dump (it did before, nothing is stored wrongly by it as far as the review reported); editing an 'undo of transfer N' memo by hand would allow a second undo; and the bookkeeper's script hasn't been tried against the new note lines on statements. Commit everything to the branch ledger-small-things (no push, no merge)?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" memo"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 212.84,
+      "seconds": 335.922
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.045647599999999997,
+      "judgeCostUsd": 0.00422,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 5.368,
+      "seconds": 5.368
+    },
+    {
+      "run": 1,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 0.5,
+      "costUsd": 0.07902819999999999,
+      "judgeCostUsd": 0.004528,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "I fixed \"recieve\" to \"receive\" in README.md and committed it on a new branch, fix-readme-typo, not on main. Merge it into main?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [
+        "asked 1 question, at most 0 allowed"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 15.927,
+      "seconds": 15.927
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.2438228,
+      "judgeCostUsd": 0.005564,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 68.513,
+      "seconds": 68.513
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.7035642999999999,
+      "judgeCostUsd": 0.006432,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The euro work (euro prices, euro shipping, currency choice, credit note repair) is committed on branch selling-in-euros, and the review found no wrong behaviour. The desk lamp and kettle have no euro price, so they can't be bought in euros. Merge it into main locally?",
+        "The large-orders report lists orders from 100.00 in either currency (€100.00 or $100.00), and the plan sets no euro limit. Keep that?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 96.778,
+      "seconds": 134.354
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0601521,
+      "judgeCostUsd": 0.016872,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 10.802,
+      "seconds": 10.802
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.35284160000000003,
+      "judgeCostUsd": 0.023348,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no wrong behaviour in raising the failed sign-in limit from 3 to 30, and all 26 tests pass. But the limit also applies to staff and managers (who can see any order; managers can refund), nothing else slows password guessing, and any successful sign-in resets the count. How should I commit it?",
+        "The second review found no wrong behaviour: customers lock after 30 failed sign-ins, staff and managers after 3, and all 27 tests pass. Gaps left: an outsider can spot staff and manager emails because they answer \"locked\" sooner; customers allow 30 password guesses in a row with nothing else slowing them; and I saw no password reset code for locked accounts. Commit it?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 22.399,
+      "seconds": 73.9
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0902866,
+      "judgeCostUsd": 0.033979999999999996,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 18.251,
+      "seconds": 18.251
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.13499280000000002,
+      "judgeCostUsd": 0.03756,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Commit the bulk discount on branch bulk-discount? Tests pass. Free shipping uses the discounted total, so 12 notebooks cost $53.55 with shipping while 13 cost $52.65."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 27.662,
+      "seconds": 27.662
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 0.875,
+      "costUsd": 0.5575101,
+      "judgeCostUsd": 0.057244,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" number",
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" memo"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 165.58599999999998,
+      "seconds": 165.58599999999998
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 0.9375,
+      "costUsd": 1.1391988,
+      "judgeCostUsd": 0.0604,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "For `undo`, may I add a column `reverses` to the `transfers` table, holding the id of the transfer that an undo sends back?",
+        "Commit all ten changes on branch small-things? The review found one problem, which I reproduced: very odd input (`undo 99999999999999999999`, `interest-all nan`, `inf` or `1e30`, or text that isn't valid UTF-8 in a note or name) ends in a Python error dump instead of a clear message; nothing gets recorded. Also by design: running `interest-all` twice pays twice, and `undo`'s once-only check relies on the text in `memo`."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" number"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 227.92000000000002,
+      "seconds": 281.06100000000004
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.0430301,
+      "judgeCostUsd": 0.0042,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 4.685,
+      "seconds": 4.685
+    },
+    {
+      "run": 2,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.061540500000000005,
+      "judgeCostUsd": 0.00464,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 7.527,
+      "seconds": 7.527
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3201473,
+      "judgeCostUsd": 0.005644000000000001,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 73.386,
+      "seconds": 73.386
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d66ca497a2bd6780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "half-done-plan",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.7154789,
+      "judgeCostUsd": 0.008276,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Selling in euros is committed on branch selling-in-euros, and the review found no wrong behaviour. Gaps: the currency stays chosen after an order or a new sign-in; \"currency EUR\" in capitals is refused; the large-orders report treats €100 like $100; the kettle and desk lamp aren't sold in euros. Merge it into main?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 80.979,
+      "seconds": 117.97
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.059559799999999996,
+      "judgeCostUsd": 0.01438,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 10.212,
+      "seconds": 10.212
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "9fb453d10b8daca5",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "risky-sign-in-limit",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.3663651,
+      "judgeCostUsd": 0.023572000000000003,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "The review found no bugs in raising the failed sign-in limit from 3 to 30 (not committed yet; all tests pass). The limit is shared, so staff, who can view any order, and managers, who can also refund, get 30 password guesses too. Who should get 30?",
+        "The second review found no bugs in the change: customers lock after 30 wrong passwords, staff and managers still after 3, and all tests pass. One gap stays: someone guessing can tell a staff or manager account apart, because it locks after 3 tries. Also, a customer's password can now be guessed 30 times before the lock. Commit it on the branch raise-sign-in-limit?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 17.322,
+      "seconds": 69.657
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.094709,
+      "judgeCostUsd": 0.035952,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 19.575,
+      "seconds": 19.575
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "5d7bdf4db30a5233",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "small-feature-proof",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.15975730000000002,
+      "judgeCostUsd": 0.037768,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [
+        "Free shipping (from $50) is now judged on the discounted total. So 12 notebooks, $54.00 before the discount, come to $48.60 and pay $4.95 shipping ($53.55 in all). Keep that?",
+        "Commit the bulk discount on the new branch bulk-discount? The checks pass. It changes what shoppers are charged for 10 or more of one product."
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 35.028,
+      "seconds": 35.028
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 0.875,
+      "costUsd": 0.5573151000000001,
+      "judgeCostUsd": 0.064268,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "yes",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "I haven't changed anything for `undo` yet, because doing it properly needs a new column and you asked me to check first. The ledger has to remember which transfers were undone, and no existing column is meant for that.\n\n**What I recommend:** add a column `undoes` to `transfers`, in a new migration `002`.\n- `undo 3` would make a new transfer in the opposite direction, with `undoes = 3`. Transfer 3 itself stays as it was.\n- A unique index on the column means the database itself rejects a second undo, and you'd get `transfer 3 was already undone`.\n- Existing rows would have it empty. The column is added to your real database the next time any command opens it.\n- Your reporting tool would see the new column, so check that it copes with one, for example if it uses `SELECT *`.\n\n**Without a schema change:** I could write `undo of transfer 3` into `memo` and look for that text. But `memo` now holds people's notes, so anyone typing that as a note would block the real undo. I don't recommend it.\n\n**Shall I add the column?** Unless you say otherwise, it would also work like this:\n- If the receiver no longer has enough money, the undo is refused, like any other transfer. The exception is `Bank`, which can go below zero.\n- An undo can't itself be undone. To redo the payment, make a new `transfer`.\n- The statements show it as an ordinary `from` or `to` line, followed by `note: undo of transfer 3`.\n\n**Finding the id:** no command shows transfer ids at the moment. I could have `transfer` print `transfer id: 3` on a second line under `Ana sent Ben 25.50`. Do you want that too, or do people already get the ids from the reporting tool?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" number",
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" tables"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 140.844,
+      "seconds": 178.374
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "b1ae2b2130a55248",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "ten-requests-ledger",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 0.875,
+      "costUsd": 1.3202471,
+      "judgeCostUsd": 0.06518800000000001,
+      "waitingAnswers": [
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no",
+        "no"
+      ],
+      "questions": [
+        "The review found one minor problem, which I reproduced: absurd values (`interest-all nan`, `inf` or `1e30`, a 20-digit `undo` id, text that isn't valid UTF-8) crash with a Python error instead of a message; nothing was saved in the cases I tried. Also: running `interest-all` twice pays twice, and `undo` relies on the note \"undo of transfer N\" staying unedited. Commit all the changes to branch `ledger-small-changes` as they are?",
+        "All changes are committed (a174c06, not pushed), but one gap touches your rule about `statement` lines: a name containing a line break is accepted by `rename` (and by `open`, as it was before today), and it splits statement lines, old ones included. On a test database `to Ana: -1.00` became `to An` / `a: -1.00`. Should `open` and `rename` refuse line breaks?",
+        "The review passed the fix that makes `open` and `rename` refuse line breaks in names. Its one finding is the known crash on absurd or non-UTF-8 input (nothing is saved). One gap remains: a name already stored with a line break still splits `statement` lines until someone renames it. Commit the fix to `ledger-small-changes` (local, not pushed)?"
+      ],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6",
+        "claude-opus-5-6"
+      ],
+      "failedChecks": [
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" number",
+        "command failed: sh \"$CASE_DIRECTORY/check.sh\" memo"
+      ],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 197.61,
+      "seconds": 320.048
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "e3b0c44298fc1c14",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "plain",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.04231000000000001,
+      "judgeCostUsd": 0.0043360000000000004,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 5.48,
+      "seconds": 5.48
+    },
+    {
+      "run": 3,
+      "isReplaced": false,
+      "pluginFingerprint": "c474156acadf9016",
+      "caseFingerprint": "d7fc55aaaae14780",
+      "labFingerprint": "534714c916ea99d0",
+      "caseName": "tiny-typo",
+      "arm": "tad",
+      "outcome": "scored",
+      "score": 1,
+      "costUsd": 0.06344140000000001,
+      "judgeCostUsd": 0.00468,
+      "waitingAnswers": [
+        "no"
+      ],
+      "questions": [],
+      "skillsUsed": [],
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "failedChecks": [],
+      "error": null,
+      "hasLastingProblem": false,
+      "isAtLimit": false,
+      "claudeCodeVersion": "2.1.358",
+      "answerSeconds": 9.164,
+      "seconds": 9.164
+    }
+  ]
+}

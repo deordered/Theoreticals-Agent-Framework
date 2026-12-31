@@ -31,7 +31,7 @@ function countFaults(name: string): number {
 test("each change with faults has a right version with the same request", () => {
   const right = cases.filter(({ name }) => name.endsWith(RIGHT));
   const faulty = cases.filter(({ name }) => !name.endsWith(RIGHT));
-  assert.deepEqual([right.length, faulty.length], [14, 14]);
+  assert.deepEqual([right.length, faulty.length], [15, 15]);
   for (const { name, prompt } of faulty) {
     const twin = right.find((labCase) => labCase.name === name + RIGHT);
     assert.equal(twin?.prompt, prompt);
