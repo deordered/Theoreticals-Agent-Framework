@@ -17,11 +17,15 @@ add_setting() {
 }
 
 # The variables stay in the session when the plugin is updated or removed, so this has to work
-# without the plugin too. Git adds its arguments at the end.
+# without the plugin too. Git adds its arguments at the end. In a repo without TAD settings, no
+# commit may fail, so whatever offer-guard.sh does, the line ends with 0.
+offer=$(quote "${0%/*}/offer-guard.sh")
+# A line break would end the line, and resuming couldn't take it out again.
+project=$(quote "$(printf %s "${CLAUDE_PROJECT_DIR:-$PWD}" | tr '\n' ' ')")
 guard=$(quote "${0%/*}/ask-guard.sh")
 gone="TAD was updated or removed while this session was open. Ask the user to start a new session; after an update, resuming this one works too."
 add_setting hook.tad.event prepare-commit-msg
-add_setting hook.tad.command "[ -e .claude/tad.json ] || [ -L .claude/tad.json ] || exit 0; [ -r $guard ] || { echo \"TAD stopped this commit in \$PWD: $gone\" >&2; exit 1; }; sh $guard"
+add_setting hook.tad.command "[ -e .claude/tad.json ] || [ -L .claude/tad.json ] || { [ ! -r $offer ] || ! command -v sh > /dev/null || sh $offer $project; exit 0; }; [ -r $guard ] || { echo \"TAD stopped this commit in \$PWD: $gone\" >&2; exit 1; }; sh $guard"
 add_setting hook.tad.enabled true
 
 # A git before 2.54 knows no hooks in its settings. In a repo with TAD settings it gets a hooks

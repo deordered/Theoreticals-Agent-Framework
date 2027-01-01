@@ -16,7 +16,7 @@ import {
   IN_SANDBOX,
   PASSED_IN_SANDBOX,
 } from "./codex-advice.ts";
-import { canRecord, findRoot } from "./git.ts";
+import { canRecord, findRoot, isNeverWanted } from "./git.ts";
 import { runCommand } from "./run-command.ts";
 import { loadSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
 
@@ -142,6 +142,10 @@ function check(folder: string): number {
   const root = findRoot(folder);
   if (root === null) throw new Error(`${folder} isn't in a git repo`);
   const settings = loadSettings(root);
+  if (settings === null && !isInCodex && isNeverWanted(root)) {
+    throw new Error(`there is no ${SETTINGS_FILE} in ${root}, and the user never wants one there.
+Don't offer it. Run the repo's own checks instead.`);
+  }
   if (settings === null) {
     throw new Error(`there is no ${SETTINGS_FILE} in ${root}. Ask the user first, then create it
 with the commands that have to pass before a commit, such as:

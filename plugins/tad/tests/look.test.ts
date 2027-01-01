@@ -19,8 +19,9 @@ import {
 
 const PLAN = "# Plan\n\n- [x] One\n- [X] Two\n- [ ] Three\n";
 
-function look(folder: string): Result {
-  return run("sh", [join(PLUGIN, "skills/start-work/look.sh")], folder);
+function look(folder: string, more: NodeJS.ProcessEnv = {}): Result {
+  const environment = { ...ENVIRONMENT, ...more };
+  return run("sh", [join(PLUGIN, "skills/start-work/look.sh")], folder, { environment });
 }
 
 /** So many files, with a number in each name. */
@@ -235,4 +236,23 @@ test("says so where there's no git repo", (context) => {
 
 test("says so where there are no settings", (context) => {
   assert.match(look(createRepo(context)).output, /^no \.claude\/tad\.json$/m);
+});
+
+test('says so where the user answered "never"', (context) => {
+  const repo = createRepo(context);
+  writeFiles(repo, { ".git/tad-never": "" });
+  assert.match(
+    look(repo).output,
+    /^no \.claude\/tad\.json, and the user never wants one here: don't offer it$/m,
+  );
+  const inCodex = look(repo, { TAD_APP: "codex" });
+  assert.match(inCodex.output, /^no \.claude\/tad\.json$/m);
+});
+
+test("shows settings that are there, whatever the answer was", (context) => {
+  const repo = createBusyRepo(context);
+  writeFiles(repo, { ".git/tad-never": "" });
+  const { output } = look(repo);
+  assert.match(output, /^\{"checks":\["npm test"\]\}$/m);
+  assert.doesNotMatch(output, /never wants one/);
 });

@@ -175,7 +175,9 @@ Without "and commit", no review starts yet, and Claude names the risk. Once you 
 
 ## Settings
 
-To have commits guarded, put `.claude/tad.json` in your repo and commit it. TAD offers to write it for you.
+To have commits guarded, put `.claude/tad.json` in your repo and commit it. In a thread with `/tad:start-work`, TAD offers to write it for you.
+
+In Claude Code with git 2.54 or later, git reminds Claude of that when it commits in the repo where you started it. Answer "Never in this repo", and TAD won't offer it there again, until you delete the file `tad-never` in the repo's `.git` folder.
 
 ```json
 { "checks": ["npm test"] }

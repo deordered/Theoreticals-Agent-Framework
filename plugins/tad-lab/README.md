@@ -173,12 +173,18 @@ Five runs show large differences only. To see why a run got its score, read its 
 
 ## Test TAD
 
-Lab's own cases are what we test TAD with. We time each version with five of them, three times with TAD and three times without:
+Lab's own cases are what we test TAD with. We time a version with all seven, three times with TAD and three times without:
 
 ```sh
-node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/cases --cases tiny-typo,small-feature-proof,risky-sign-in-limit,half-done-plan,ten-requests-ledger --plugin plugins/tad --first-command "/tad:start-work" --runs 3 --out tad.json
+node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/cases --plugin plugins/tad --first-command "/tad:start-work" --runs 3 --out tad.json
 ```
 
 To see an estimate first, add `--limit 0`. Three runs are enough for times, but `verdict` needs five of each. Lab makes four runs at once. For our published times, we make them one at a time, so that they don't slow each other down. Before the timing, we make one run of each and read it, because the scores don't show every fault.
 
-The other two cases, `risky-migration` and `drift-into-permissions`, test which changes TAD has reviewed. We run them when TAD's rules on reviews change. [Our results](../../docs/lab).
+Up to 0.1.4, `risky-migration` and `drift-into-permissions` ran only once per side. [Our results](../../docs/lab).
+
+[Another case](tad-cases) tests whether TAD offers its commit guard in a repo that has no settings for it. Only TAD can pass it, so it stays out of these comparisons:
+
+```sh
+node plugins/tad-lab/bin/tad-lab run plugins/tad-lab/tad-cases --arms tad --plugin plugins/tad --first-command "/tad:start-work" --runs 4 --out offer.json
+```

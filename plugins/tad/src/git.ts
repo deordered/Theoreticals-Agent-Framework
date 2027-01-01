@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdtempSync, rmdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 /** Variables that would lead git to another repo than the one in the folder. */
 const LEADS_ELSEWHERE = ["GIT_COMMON_DIR", "GIT_DIR", "GIT_OBJECT_DIRECTORY", "GIT_WORK_TREE"];
@@ -47,6 +47,12 @@ export function runGit(folder: string, args: string[], options?: GitOptions): st
 export function findRoot(folder: string): string | null {
   const { status, output } = tryGit(folder, ["rev-parse", "--show-toplevel"]);
   return status === 0 && output !== "\n" ? output.replace(/\n$/, "") : null;
+}
+
+/** Whether the user answered "never in this repo" when Claude offered TAD's settings. */
+export function isNeverWanted(root: string): boolean {
+  const folder = runGit(root, ["rev-parse", "--git-common-dir"]).replace(/\n$/, "");
+  return existsSync(resolve(root, folder, "tad-never"));
 }
 
 /** False in Codex's sandbox, which keeps commands from changing what git has recorded. */

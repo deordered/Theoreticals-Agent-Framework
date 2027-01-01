@@ -22,6 +22,8 @@ echo "-- settings"
 if [ -L .claude ] || [ -L .claude/tad.json ]; then
   # A repo from someone else could link to a file with your secrets.
   echo ".claude/tad.json is behind a link, so it isn't shown"
+elif [ ! -e .claude/tad.json ] && [ "$TAD_APP" != codex ] && [ -e "$(git rev-parse --git-common-dir)/tad-never" ]; then
+  echo "no .claude/tad.json, and the user never wants one here: don't offer it"
 else
   head -c 2000 .claude/tad.json || echo "no .claude/tad.json"
 fi

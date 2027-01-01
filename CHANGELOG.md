@@ -11,6 +11,20 @@
 
 # Changes
 
+## 0.2.2, 2 January 2027
+
+**In Claude Code, TAD now offers its commit guard when it matters.** Without `.claude/tad.json`, nothing stops Claude from committing code that fails your checks. TAD was meant to offer you that file. In short tests it did, but in 13 working sessions of our own, it never did.
+
+- When Claude commits in a repo without the file, git now reminds it to ask you, in threads where you typed `/tad:start-work`. You can add and commit the file, leave it for now, or say "Never in this repo". The commit itself goes through as before.
+- On your default branch, Claude first tells you that the guard refuses commits there, unless the file allows them.
+- Only the repo you started Claude Code in gets this reminder, so your tests and tools can make commits in other repos undisturbed.
+- To be asked again after a "never", delete the file `tad-never` in that repo's `.git` folder.
+- This needs git 2.54 or later. With an older git, TAD offers the file as before. In Codex, TAD works as in 0.2.1, but asks you to trust its hook again after the update. Until you do, your commits there aren't guarded.
+
+In TAD Lab:
+
+- A case can start without TAD's settings file, with `"withTadSettings": false`. [A new case](plugins/tad-lab/tad-cases) tests the offer.
+
 ## 0.2.1, 1 January 2027
 
 **In Codex, Claude's review now follows your effort setting.** It thinks as hard as you set for its model in Claude Code, with `/effort`. Before, it ignored that and used the model's default. A higher effort can take longer and use more of your plan.

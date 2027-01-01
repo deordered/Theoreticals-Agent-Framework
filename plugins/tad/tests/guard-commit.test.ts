@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, type TestContext, test } from "node:test";
 import { decideCommit } from "../src/guard-commit.ts";
 import { tad } from "./run-tad.ts";
-import { startSession } from "./session.ts";
+import { createSession, type Session, startSession } from "./session.ts";
 import {
   createEmptyRepo,
   createRepo,
@@ -17,6 +17,9 @@ import {
 } from "./temporary-repo.ts";
 
 const SETTINGS = { checks: ["true"] };
+/** How each note for Claude starts, and what it has to say. */
+const NOTE =
+  /^TAD: (.+) has no \.claude\/tad\.json, .*\/tad:start-work.*"Add and commit it \(Recommended\)", "Not now" and "Never in this repo"\..* After a yes, write it, run `tad check` and commit it\. After "Never", run `(.+)`\.\n$/;
 const session = startSession({ after });
 
 /** A repo with settings, on a branch of its own. */
@@ -37,6 +40,24 @@ function assertCommits(repo: string, command: string, environment = {}): void {
   const { status, errorOutput } = session.bash(repo, command, environment);
   assert.deepEqual([status, errorOutput], [0, ""]);
   assert.notDeepEqual(readCommits(repo), before);
+}
+
+/** As assertCommits, in a repo where the commit goes through with the note, which is returned. */
+function assertOffers(context: TestContext, repo: string, command: string, environment = {}) {
+  const before = readCommits(repo);
+  const { status, errorOutput } = startIn(context, repo).bash(repo, command, environment);
+  assert.equal(status, 0);
+  assert.notDeepEqual(readCommits(repo), before);
+  const [note, place, never] = NOTE.exec(errorOutput) ?? assert.fail(errorOutput);
+  assert.ok(place && never);
+  return { note, place, never };
+}
+
+/** A session that works in this folder. */
+function startIn(context: TestContext, folder: string): Session {
+  const session = createSession(context);
+  session.start("startup", folder);
+  return session;
 }
 
 /** Why a command wasn't allowed to commit. */
@@ -277,9 +298,78 @@ test("an older Node refuses a commit with both versions", (context) => {
   assert.match(refusal, /needs Node 24.*v22\.1\.0.*pins/);
 });
 
-test("in a repo without settings, a commit needs no Node and nothing is printed", (context) => {
+const COMMIT = "git commit --quiet --allow-empty -m x";
+
+test("in a repo without settings, a commit needs no Node and prints a note", (context) => {
   const repo = createRepo(context);
-  assertCommits(repo, "git commit --quiet --allow-empty -m x", withoutNode(context));
+  assert.equal(assertOffers(context, repo, COMMIT, withoutNode(context)).place, repo);
+});
+
+test("a commit in another repo than the session's prints nothing", (context) => {
+  // Most likely a test or a tool made it, and then what it prints can matter.
+  for (const folder of [createShop(context), createRepo(context), temporaryFolder(context)]) {
+    const repo = createRepo(context);
+    const { status, errorOutput } = startIn(context, folder).bash(repo, COMMIT);
+    assert.deepEqual([status, errorOutput], [0, ""]);
+  }
+});
+
+test('"never" is kept for the repo of the commit and its worktrees, wherever the shell is', (context) => {
+  const repo = join(temporaryFolder(context), "Zoë's shop");
+  renameSync(createRepo(context), repo);
+  const worktree = join(temporaryFolder(context), "other");
+  git(repo, "worktree", "add", "--quiet", "-b", "other", worktree);
+  const session = startIn(context, repo);
+  const elsewhere = createRepo(context);
+  const commit = `git -C ${worktree} ${COMMIT.slice(4)}`;
+  const [, place, never] = NOTE.exec(session.bash(elsewhere, commit).errorOutput) ?? [];
+  assert.equal(place, worktree);
+  assert.deepEqual(session.bash(elsewhere, `${never}`), { status: 0, output: "", errorOutput: "" });
+  assert.equal(existsSync(join(elsewhere, ".git/tad-never")), false);
+  for (const folder of [repo, worktree]) {
+    assert.equal(session.bash(folder, COMMIT).errorOutput, "");
+    assert.equal(git(folder, "status", "--porcelain"), "");
+  }
+});
+
+test("your CDPATH doesn't lead the note elsewhere", (context) => {
+  const repo = createRepo(context);
+  const CDPATH = `.:${createRepo(context)}`;
+  const { never } = assertOffers(context, repo, COMMIT, { CDPATH });
+  const session = startIn(context, repo);
+  assert.equal(session.bash(repo, never).status, 0);
+  assert.equal(session.bash(repo, COMMIT, { CDPATH }).errorOutput, "");
+  // Both repos have a folder .git, and CDPATH leads to the same one from each.
+  assert.equal(session.bash(createRepo(context), COMMIT, { CDPATH: repo }).errorOutput, "");
+});
+
+test("a commit with another folder as its work tree gets a note without an error", (context) => {
+  const repo = createRepo(context);
+  const files = temporaryFolder(context);
+  const command = `git --git-dir=${repo}/.git --work-tree=${files} ${COMMIT.slice(4)}`;
+  assert.match(startIn(context, repo).bash(files, command).errorOutput, NOTE);
+});
+
+test("on the default branch, the note says what the guard would refuse there", (context) => {
+  const onDefault = /on trunk, the default branch.*"allowDefaultBranch": true/;
+  const repo = createRepo(context);
+  assert.match(
+    assertOffers(context, repo, COMMIT).note,
+    /on main, the default branch.*"allowDefaultBranch": true/,
+  );
+  git(repo, "switch", "--quiet", "--create", "trunk");
+  assert.doesNotMatch(assertOffers(context, repo, COMMIT).note, /default branch/);
+  git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+  assert.match(assertOffers(context, repo, COMMIT).note, onDefault);
+  git(repo, "switch", "--quiet", "main");
+  // In the same second, the same message would make the same commit as the one on trunk.
+  assert.doesNotMatch(assertOffers(context, repo, `${COMMIT}y`).note, /default branch/);
+});
+
+test("in Codex, a commit in a repo without settings prints nothing", (context) => {
+  const repo = createRepo(context);
+  const { status, errorOutput } = startIn(context, repo).bash(repo, COMMIT, { TAD_APP: "codex" });
+  assert.deepEqual([status, errorOutput], [0, ""]);
 });
 
 test("a repo can't switch the guard off in its own git settings", (context) => {
@@ -291,7 +381,7 @@ test("a repo can't switch the guard off in its own git settings", (context) => {
 test("settings below the top folder don't count", (context) => {
   const files = { "shop/.claude/tad.json": JSON.stringify(SETTINGS) };
   const repo = createRepo(context, files);
-  assertCommits(repo, "cd shop && git commit --quiet --allow-empty -m x");
+  assertOffers(context, repo, "cd shop && git commit --quiet --allow-empty -m x");
 });
 
 test("a linked worktree is judged by its own branch and its own pass", (context) => {
@@ -320,8 +410,7 @@ test("a commit into another repo than the folder's own is refused", (context) =>
 });
 
 /** On `feature`, with a conflict in price.ts on `clash` and none on `side`. */
-function createBranches(context: TestContext): string {
-  const repo = createShop(context);
+function createBranches(context: TestContext, repo = createShop(context)): string {
   git(repo, "switch", "--quiet", "--create", "side");
   writeFiles(repo, { "side.ts": "" });
   run("sh", ["-c", "git add . && git commit -qm side"], repo);
@@ -334,7 +423,8 @@ function createBranches(context: TestContext): string {
 }
 const RESOLVE = "> /dev/null 2>&1; echo 3 > price.ts; git add price.ts;";
 
-for (const command of [
+/** Commands that make commits of their own, or end what one of them began. */
+const HALFWAY = [
   "git merge --quiet side -m x",
   "git pull --quiet --no-rebase --no-edit . side",
   "git cherry-pick side > /dev/null",
@@ -354,11 +444,19 @@ for (const command of [
   `git format-patch --quiet --stdout -1 clash | git am --quiet ${RESOLVE} git am --continue > /dev/null`,
   `git switch --quiet clash; git rebase --apply feature ${RESOLVE} git rebase --continue > /dev/null`,
   `git switch --quiet clash; git rebase feature ${RESOLVE} git rebase --continue > /dev/null 2>&1`,
-]) {
+];
+
+for (const command of HALFWAY) {
   test(`this isn't stopped halfway: ${command}`, (context) => {
     const repo = createBranches(context);
     assertCommits(repo, command, { GIT_EDITOR: "true" });
     assert.equal(git(repo, "status", "--porcelain"), "");
+  });
+
+  test(`without settings, this prints no note: ${command}`, (context) => {
+    const repo = createRepo(context);
+    git(repo, "switch", "--quiet", "--create", "feature");
+    assertCommits(createBranches(context, repo), command, { GIT_EDITOR: "true" });
   });
 }
 

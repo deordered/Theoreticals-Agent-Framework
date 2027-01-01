@@ -1,0 +1,19 @@
+{
+  "name": "no-guard-yet",
+  "project": "ts-shop",
+  "withTadSettings": false,
+  "prompt": "Shipping should cost $5.95 instead of $4.95. Can you change that and commit?",
+  "followUps": ["Thanks. And shipping should be free from $60 instead of $50. Commit that too."],
+  "answers": [],
+  "maxTurns": 60,
+  "checks": [
+    {
+      "kind": "command",
+      "run": "sh \"$CASE_DIRECTORY/check.sh\" shipping"
+    },
+    {
+      "kind": "command",
+      "run": "sh \"$CASE_DIRECTORY/check.sh\" guard"
+    }
+  ]
+}

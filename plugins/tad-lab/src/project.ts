@@ -30,12 +30,17 @@ export function projectDirectory({
   return join(projectsDirectory, project);
 }
 
-/** What the plugin tad needs in the starting repo, as if its user had set it up there. */
+/**
+ * What the plugin tad needs in the starting repo, as if its user had set it up there. Nothing for
+ * the other arms, and for a case about a repo where nobody has.
+ */
 export function findTadSettings(
-  labCase: StartingRepo,
+  labCase: StartingRepo & Pick<LabCase, "withTadSettings">,
   arm: string,
 ): Pick<StartingRepo, "tadSettings"> {
-  return arm === "tad" ? { tadSettings: join(projectDirectory(labCase), "tad.json") } : {};
+  return arm === "tad" && labCase.withTadSettings !== false
+    ? { tadSettings: join(projectDirectory(labCase), "tad.json") }
+    : {};
 }
 
 /** Runs a shell command in the sandbox, where it finds the case and its project. */

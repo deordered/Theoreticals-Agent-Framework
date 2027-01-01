@@ -221,6 +221,23 @@ test("a repo without settings is told how to make them, after your yes", (contex
   assert.match(errorOutput, /no \.claude\/tad\.json.*Ask the user first.*"checks"/s);
 });
 
+test('after "never" in this repo, tad check asks for no settings, in a worktree too', (context) => {
+  const repo = createRepo(context);
+  const worktree = join(temporaryFolder(context), "other");
+  git(repo, "worktree", "add", "--quiet", "-b", "other", worktree);
+  writeFiles(repo, { ".git/tad-never": "" });
+  for (const folder of [repo, worktree]) {
+    const { status, errorOutput } = tad(folder, "check");
+    assert.equal(status, 1);
+    assert.match(
+      errorOutput,
+      /never wants one there\.\nDon't offer it\. Run the repo's own checks/,
+    );
+  }
+  const inCodex = tad(repo, "check", { ...ENVIRONMENT, TAD_APP: "codex" });
+  assert.match(inCodex.errorOutput, /Ask the user first/);
+});
+
 test("a mistake in the settings is named by field", (context) => {
   const repo = createRepo(context, settingsFile({ checks: [] }));
   const { status, errorOutput } = tad(repo, "check");

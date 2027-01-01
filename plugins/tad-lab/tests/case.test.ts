@@ -54,6 +54,12 @@ test("a case has no follow-ups and no answer of its own unless it names them", (
   assert.deepEqual([labCase?.followUps, labCase?.whenAsked], [[], null]);
 });
 
+test("a case can start without settings for TAD", (context) => {
+  const without = { ...validCase, withTadSettings: false };
+  const [labCase] = loadCases(writeCases(context, { "fix-total": without }));
+  assert.equal(labCase?.withTadSettings, false);
+});
+
 test("loads cases in the order of their folders", (context) => {
   const directory = writeCases(context, {
     second: { ...validCase, name: "b" },
@@ -156,6 +162,11 @@ const invalid = [
     title: "an empty answer for Claude's questions",
     content: { ...validCase, whenAsked: "" },
     message: /whenAsked /,
+  },
+  {
+    title: "settings for TAD that are neither on nor off",
+    content: { ...validCase, withTadSettings: "no" },
+    message: /withTadSettings must be true or false/,
   },
   {
     title: "an unknown field in the case",

@@ -8,16 +8,11 @@ refuse() {
 }
 
 # Only `git commit` is judged, because a merge, rebase, cherry-pick or revert mustn't stop halfway.
-# It alone puts the date in this form. `git revert -e` uses it, and says so.
-case $GIT_AUTHOR_DATE in @*) ;; *) exit 0 ;; esac
-if [ "$GIT_REFLOG_ACTION" = revert ]; then exit 0; fi
-# A commit that ends one of those after a conflict looks the same as its own --continue.
-folder=$(git rev-parse --absolute-git-dir)
-for head in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
-  if git rev-parse --quiet --verify "$head" > /dev/null; then exit 0; fi
-done
-# On a branch, the rebase was left behind.
-if [ -d "$folder/rebase-merge" ] && ! git symbolic-ref --quiet HEAD > /dev/null; then exit 0; fi
+plain=${0%/*}/plain-commit.sh
+if [ -f "$plain" ] && [ -r "$plain" ]; then . "$plain"; fi
+command -v is_plain_commit > /dev/null ||
+  refuse "a part of TAD is missing. Ask the user to start a new session, or to install TAD again."
+is_plain_commit || exit 0
 
 own_folder=$(unset GIT_COMMON_DIR GIT_DIR GIT_WORK_TREE && git rev-parse --absolute-git-dir)
 [ "$folder" = "$own_folder" ] ||

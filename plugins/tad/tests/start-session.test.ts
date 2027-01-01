@@ -22,6 +22,7 @@ import {
   type Files,
   git,
   type Result,
+  run,
   settingsFile,
   temporaryFolder,
   writeFiles,
@@ -360,6 +361,77 @@ test("a git before 2.54: no variable of TAD's own is left", (context) => {
   const command = "set | grep '^tad_' || echo none";
   const { output } = startSession(context).bash(createShop(context), command, olderGit(context));
   assert.equal(output, "none\n");
+});
+
+test("a git before 2.54: a commit in a repo without settings prints nothing", (context) => {
+  const result = startSession(context).bash(createRepo(context), COMMIT, olderGit(context));
+  assert.deepEqual(result, NOTHING);
+});
+
+test("the note also comes from a plugin folder with spaces and quotes", (context) => {
+  const repo = createRepo(context);
+  const session = createSession(context, { plugin: copyPlugin(context) });
+  session.start("startup", repo);
+  const { status, errorOutput } = session.bash(repo, COMMIT);
+  assert.match(errorOutput, /^TAD: .* has no .*\n$/);
+  assert.equal(status, 0);
+});
+
+for (const { how, harm } of [
+  { how: "is missing", harm: (script: string) => rmSync(script) },
+  { how: "fails", harm: (script: string) => writeFileSync(script, "exit 1\n") },
+]) {
+  test(`when offer-guard.sh ${how}, a commit in a repo without settings goes through`, (context) => {
+    const plugin = copyPlugin(context);
+    const repo = createRepo(context);
+    const session = createSession(context, { plugin });
+    session.start("startup", repo);
+    harm(join(plugin, "hooks/offer-guard.sh"));
+    assert.deepEqual(session.bash(repo, COMMIT), NOTHING);
+  });
+}
+
+for (const { how, harm } of [
+  { how: "is missing", harm: (script: string) => rmSync(script) },
+  { how: "is empty", harm: (script: string) => writeFileSync(script, "") },
+  { how: "is cut off", harm: (script: string) => writeFileSync(script, "# ask-guard.sh and\n") },
+  {
+    how: "is a folder",
+    harm: (script: string) => {
+      rmSync(script);
+      mkdirSync(script);
+    },
+  },
+]) {
+  test(`when plain-commit.sh ${how}, only a repo with settings refuses a commit`, (context) => {
+    const plugin = copyPlugin(context);
+    const repo = createRepo(context);
+    const session = createSession(context, { plugin });
+    session.start("startup", repo);
+    harm(join(plugin, "hooks/plain-commit.sh"));
+    assert.deepEqual(session.bash(repo, COMMIT), NOTHING);
+    const { status, errorOutput } = session.bash(createShop(context), COMMIT);
+    assert.equal(status, 1);
+    assert.match(errorOutput, /^TAD stopped this commit in .*part of TAD is missing.*\n$/);
+  });
+}
+
+test("in a repo without settings, a commit by a program that finds only git prints nothing", (context) => {
+  const repo = createRepo(context);
+  const session = createSession(context);
+  session.start("startup", repo);
+  const programs = temporaryFolder(context);
+  symlinkSync(run("sh", ["-c", "command -v git"], repo).output.trim(), join(programs, "git"));
+  assert.deepEqual(session.bash(repo, `PATH=${programs} ${COMMIT}`), NOTHING);
+});
+
+test("a session in a folder with a line break in its name adds the settings once", (context) => {
+  const folder = join(temporaryFolder(context), "one\ntwo");
+  mkdirSync(folder);
+  const session = createSession(context);
+  session.start("startup", folder);
+  session.start("resume", folder);
+  assert.deepEqual(session.bash(createRepo(context), COMMIT), NOTHING);
 });
 
 test("starting a session needs no Node and prints nothing", (context) => {

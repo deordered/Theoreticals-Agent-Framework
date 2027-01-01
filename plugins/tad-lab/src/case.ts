@@ -36,6 +36,8 @@ export type LabCase = {
   project: (typeof PROJECTS)[number];
   /** A patch in the case's folder. The repo has it uncommitted, as a change that's to be reviewed. */
   change?: string;
+  /** With false, TAD's side starts without its settings file too, as in a repo that is new to TAD. */
+  withTadSettings?: boolean;
   prompt: string;
   /**
    * The user's later messages. Each is sent in the same session, once Claude has finished the one
@@ -133,6 +135,7 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
     "name",
     "project",
     "change",
+    "withTadSettings",
     "prompt",
     "followUps",
     "answers",
@@ -144,6 +147,9 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
     name: readText(fields.name),
     project: readChoice(fields.project, PROJECTS),
     ...(fields.change.value !== undefined && { change: readText(fields.change) }),
+    ...(fields.withTadSettings.value !== undefined && {
+      withTadSettings: readYesOrNo(fields.withTadSettings),
+    }),
     prompt: readText(fields.prompt),
     followUps: fields.followUps.value === undefined ? [] : readList(fields.followUps).map(readText),
     answers: readList(fields.answers).map(readAnswer),
@@ -209,6 +215,10 @@ function readText({ path, value }: Field): string {
   return typeof value === "string" && value.trim() !== ""
     ? value
     : refuse({ path, value }, "must be text that isn't empty");
+}
+
+function readYesOrNo({ path, value }: Field): boolean {
+  return typeof value === "boolean" ? value : refuse({ path, value }, "must be true or false");
 }
 
 function readWholeNumber({ path, value }: Field, smallest: number): number {
