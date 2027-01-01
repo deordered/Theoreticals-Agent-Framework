@@ -219,8 +219,10 @@ test("a request that hangs ends the run after 20 minutes", async (context) => {
   assert.match(record.error ?? "none", /longer than 1200 seconds for one request/);
 });
 
+const workFor = (seconds: number) =>
+  `require("node:child_process").spawnSync("sleep", ["${seconds}"]);`;
 /** Twice this is more than the limit of 5 seconds. Once leaves 2 for a slow start. */
-const WORKS = 'require("node:child_process").spawnSync("sleep", ["3"]);';
+const WORKS = workFor(3);
 
 test("each request has the whole time limit", async (context) => {
   const script = `do { ${WORKS} finish("Done."); } while (nextMessage() !== null);`;
@@ -229,7 +231,9 @@ test("each request has the whole time limit", async (context) => {
 });
 
 test("an answer to a question gives a request no new time", async (context) => {
-  const script = `${WORKS} finish("Sure?"); nextMessage(); ${WORKS} finish("Done.");`;
+  // The second time has at most 1 second left and needs 4. On a busy computer Lab can notice late
+  // that the time is up, and an answer that's there by then would count.
+  const script = `${workFor(4)} finish("Sure?"); nextMessage(); ${workFor(4)} finish("Done.");`;
   const options = { files: { followUps: [] }, waiting: JUDGES_QUESTIONS, timeoutMs: 5000 };
   const { record } = await runFake(context, script, options);
   assert.equal(record.outcome, "arm-failed");

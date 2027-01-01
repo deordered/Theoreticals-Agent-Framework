@@ -1,6 +1,7 @@
 /** In Codex, Claude can review what GPT built, if the user allows it. It only reads. */
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, sep } from "node:path";
 import { findDefaultBranch, runGit, tryGit } from "./git.ts";
 
@@ -134,6 +135,44 @@ function findStart(root: string): string {
   );
 }
 
+type Effort = {
+  env: { CLAUDE_CODE_EFFORT_LEVEL?: string };
+  modelSettings: Record<string, { effortLevel: string }>;
+};
+
+/**
+ * How hard you let Claude think, from your own Claude Code settings. `--restricted` skips that
+ * file, and with it a choice that is yours alone. Nothing else in it is passed on.
+ */
+export function readEffort(
+  { CLAUDE_CONFIG_DIR: folder = join(homedir(), ".claude") } = process.env,
+): Effort {
+  const { env, modelSettings } = readSettings(join(folder, "settings.json")) ?? {};
+  const level = env?.CLAUDE_CODE_EFFORT_LEVEL;
+  const levels = Object.entries(modelSettings ?? {}).flatMap(([model, settings]) => {
+    const effortLevel = settings?.effortLevel;
+    return typeof effortLevel === "string" ? [[model, { effortLevel }] as const] : [];
+  });
+  return {
+    env: typeof level === "string" ? { CLAUDE_CODE_EFFORT_LEVEL: level } : {},
+    modelSettings: Object.fromEntries(levels),
+  };
+}
+
+type ClaudeSettings = {
+  env?: { CLAUDE_CODE_EFFORT_LEVEL?: unknown } | null;
+  modelSettings?: Record<string, { effortLevel?: unknown } | null> | null;
+};
+
+/** Null when there are none, or none that can be read. Claude then thinks as hard as it does by default. */
+function readSettings(file: string): ClaudeSettings | null {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 type Review = Omit<Change, "description"> & { report: string; model: string };
 
 /** Gives Claude the brief, and returns its report. Throws when there is none. */
@@ -147,6 +186,7 @@ export function reviewWithClaude(
     ...["--print", "--output-format", "json", "--model", "opus", "--no-session-persistence"],
     // No settings, hooks, plugins or servers of the repo, and nothing that could change a file.
     ...["--restricted", "--safe-mode", "--strict-mcp-config", "--permission-mode", "dontAsk"],
+    ...["--settings", JSON.stringify(readEffort())],
     ...["--tools", "Read,Grep,Glob", "--disallowedTools"],
     // Git ignores case here, Claude Code may not.
     ...SECRET_FILES.flatMap((files) => [`Read(${files})`, `Read(${files.toUpperCase()})`]),

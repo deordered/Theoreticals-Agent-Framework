@@ -5,6 +5,7 @@ import { type TestContext, test } from "node:test";
 import {
   describeChange,
   findClaude,
+  readEffort,
   readInstructions,
   reviewWithClaude,
 } from "../src/claude-reviewer.ts";
@@ -194,8 +195,55 @@ test("Claude gets the brief and the change, and can only read", (context) => {
   assert.match(input, /^Close\n\nWhat git says:[\s\S]*\+closed/);
   assert.equal(args[args.indexOf("--tools") + 1], "Read,Grep,Glob");
   for (const files of ["**/.env*", "**/.ENV*"]) assert.ok(args.includes(`Read(${files})`), files);
+  assert.deepEqual(Object.keys(JSON.parse(args[args.indexOf("--settings") + 1] ?? "")), [
+    "env",
+    "modelSettings",
+  ]);
+  assert.ok(!args.includes("--effort"));
   for (const option of ["--restricted", "--safe-mode", "--strict-mcp-config", "dontAsk"]) {
     assert.ok(args.includes(option), option);
+  }
+});
+
+test("Claude reviews at the effort you saved, and gets nothing else from your settings", (context) => {
+  const folder = temporaryFolder(context);
+  const readFrom = (text: string) => {
+    writeFiles(folder, { "settings.json": text });
+    return readEffort({ CLAUDE_CONFIG_DIR: folder });
+  };
+  const settings = {
+    env: { CLAUDE_CODE_EFFORT_LEVEL: "max", API_KEY: "heron" },
+    permissions: { allow: ["Bash"] },
+    modelSettings: { opus: { effortLevel: "high", autoCompactWindow: 9 }, sonnet: {} },
+  };
+  assert.deepEqual(readFrom(JSON.stringify(settings)), {
+    env: { CLAUDE_CODE_EFFORT_LEVEL: "max" },
+    modelSettings: { opus: { effortLevel: "high" } },
+  });
+  for (const text of [
+    "{}",
+    "null",
+    "{ broken",
+    '{ "env": null, "modelSettings": { "opus": null } }',
+  ]) {
+    assert.deepEqual(readFrom(text), { env: {}, modelSettings: {} }, text);
+  }
+  assert.deepEqual(readEffort({ CLAUDE_CONFIG_DIR: join(folder, "none") }), {
+    env: {},
+    modelSettings: {},
+  });
+});
+
+test("nothing in TAD sets an effort of its own", () => {
+  const files = [
+    "skills/start-work/SKILL.md",
+    "agents/reviewer.md",
+    "codex/skills/start-work/SKILL.md",
+  ];
+  for (const file of files) {
+    const [, frontmatter = ""] = readFileSync(join(PLUGIN, file), "utf8").split(/^---\n/m);
+    assert.match(frontmatter, /^name: /m, file);
+    assert.doesNotMatch(frontmatter, /effort/i, file);
   }
 });
 

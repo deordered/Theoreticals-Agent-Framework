@@ -11,6 +11,12 @@
 
 # Changes
 
+## 0.2.1, 1 January 2027
+
+**In Codex, Claude's review now follows your effort setting.** It thinks as hard as you set for its model in Claude Code, with `/effort`. Before, it ignored that and used the model's default. A higher effort can take longer and use more of your plan.
+
+After the update, Codex asks you to trust TAD's hook again. Until you do, your commits there aren't guarded. In Claude Code, TAD works as in 0.2.0.
+
 ## 0.2.0, 1 January 2027
 
 **TAD now works in Codex too, as an early version.** It's much slower there than GPT alone: two to eight times in the three tasks we could compare. Our speed test isn't finished. [What we know](docs/lab/tad-0.2.0-codex.md). In Claude Code, TAD's rules and its guard work as in 0.1.5.

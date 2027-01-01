@@ -73,6 +73,13 @@ test("makes a task only for work that stays open, and never searches for one oth
   assert.doesNotMatch(findRule("**A one-step change**"), /tool ?search/i);
 });
 
+test("keeps the task of a change that waits, so that 'not yet' or Esc leaves it open", () => {
+  const rule = findRule("`TaskCreate`");
+  assert.match(rule, /wait for a review or an answer, open until settled/);
+  // These words once left a change without a task after 'not yet'.
+  assert.doesNotMatch(rule, /needs none|when your turn ends/);
+});
+
 test("without a task list, uses the plan's checkboxes and names the switch once", () => {
   const rule = findRule("CLAUDE_CODE_ENABLE_TODO_TOOLS");
   assert.match(rule, /If a tool search can't load these/);

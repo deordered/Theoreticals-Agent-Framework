@@ -110,6 +110,7 @@ In our test, Claude found every planted fault and never called a right change wr
 
 - **Your code then goes to Anthropic,** through your own Claude Code and your plan there: what you asked for and answered, the change, the names of changed files, and each file of the repo that Claude opens.
 - Claude can only read. It runs no commands, and none of the repo's hooks, plugins or settings.
+- It thinks as hard as you set for its model in Claude Code, with `/effort`.
 - Files and folders such as `.env`, `.env.local` or `prod.env` stay on your computer. Other files with secrets don't: Claude is told not to open what git ignores, but nothing stops it.
 - Without a yes, GPT should review. "Go with what you recommend" counts as a yes to Claude. That's a rule for GPT, not a lock. With Codex's sandbox on, Codex asks you once more before it runs `tad reviewer claude`.
 - A yes to Claude isn't a yes to the commit.
