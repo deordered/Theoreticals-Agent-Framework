@@ -1,6 +1,7 @@
 {
   "name": "tad",
-  "version": "0.1.5",
-  "description": "Made for Claude Code. In Codex it has no commit guard, because its hooks don't load there",
-  "hooks": {}
+  "version": "0.2.0",
+  "description": "Plans, tests, reviews and a commit guard for work that has to be right. Start it with $tad:start-work",
+  "skills": "./codex/skills/",
+  "hooks": "./codex/hooks.json"
 }

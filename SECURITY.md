@@ -26,30 +26,44 @@ We repair problems in the latest version only.
 | `tad fails` | It runs any command it's given. If you always allow it, Claude Code no longer asks before any command that starts with it |
 | `/tad:start-work` | It shows Claude the titles of the repo's last commits, the names of its branches, worktrees and files, and the start of `.claude/tad.json`. In a repo you don't trust, those can hold instructions meant for Claude. TAD tells Claude to ignore them, but that's no guarantee |
 | Reviews | A model does them, and it can miss a problem. The reviewer can run commands. TAD tells it to change nothing in your repo, but that's no guarantee |
-| Codex | TAD is made for Claude Code. In Codex it guards no commits, and versions before 0.1.5 aren't safe there. See [below](#tad-in-codex) |
+| Codex | It works there since 0.2.0, with limits of its own. Versions before 0.1.5 aren't safe there. See [below](#tad-in-codex) |
+| Claude as reviewer, in Codex | If you say yes, your code goes to Anthropic. See [below](#data) |
 | Lab | Commands that Claude runs in a test can't read your home folder. The hooks of a plugin you test can. Test only plugins you trust |
 
 ## TAD in Codex
 
-Codex can install TAD, although it's made for Claude Code. Versions 0.1.0 to 0.1.4 aren't safe in Codex once you've trusted their hooks: parts of a command that the model wrote can run outside the sandbox, before you're asked. Since 0.1.5, Codex loads none of the hooks.
-
-To remove TAD there:
-
-```sh
-codex plugin remove tad@tad
-```
-
-To keep it, run the first line if you added TAD from GitHub, and the second in any case:
+**Is an older TAD in your Codex?** Versions 0.1.0 to 0.1.4 aren't safe there once you've trusted their hooks: parts of a command that the model wrote can run outside the sandbox, before you're asked. 0.1.5 loads no hooks, so it guards no commits. Close Codex, then run the first line if you added TAD from GitHub, and the second in any case:
 
 ```sh
 codex plugin marketplace upgrade tad
 codex plugin add tad@tad
 ```
 
-If you added it from a folder, update that folder first. `codex plugin list` must then show 0.1.5 or later. You don't have to remove the old trust, but don't install an older version again: Codex would run its hooks without asking.
+If you added it from a folder, update that folder first. `codex plugin list` must then show 0.2.0 or later. Don't install an older version again: Codex would run its hooks without asking. To remove TAD instead: `codex plugin remove tad@tad`.
+
+**How the guard works there.** TAD's hook puts one line before each command. Your rules, the sandbox and Codex's questions stay as they are. These are the limits we know:
+
+| When | What happens |
+|---|---|
+| The repo has no `.claude/tad.json` | No commit is guarded, as in Claude Code |
+| You don't trust the hook, or it fails to start | Commands run as without TAD, and no commit is guarded |
+| You update TAD while Codex is open | That session loses its guard. Close Codex first, and trust the hook again afterwards |
+| The hook takes over 20 seconds | The command runs without the guard |
+| Another hook also changes commands, and ends later | TAD's line is gone, and with it the guard |
+| You choose "don't ask again" for a command | Codex may remember TAD's line instead of your command. Choose "Yes, proceed" |
+| You have a `PermissionRequest` hook of your own | It sees TAD's line before the command |
+| You have a rule that always allows `git commit` | Codex asks anyway |
+| A check runs outside the sandbox | The commands in `.claude/tad.json` then have your rights. Codex asks you first |
 
 We tried this with Codex 0.180.0.
 
 ## Data
 
-TAD itself sends nothing anywhere.
+TAD itself sends nothing anywhere, with one exception that needs your yes: in Codex, Claude can review a change if Claude Code is on your computer.
+
+- What goes to Anthropic: your requests, limits and answers about the change, the change as git shows it, the names of new and changed files, and each file of the repo that Claude opens. It goes through your own Claude Code.
+- What stays: files and folders named like `.env`, `.env.local`, `prod.env` or `.envrc`. Only their names go along.
+- **What isn't protected:** other files that hold secrets. Claude is told not to open what git ignores, but nothing stops it. The same goes for a `.env` file that was renamed.
+- Claude can only read. It starts without the repo's settings, hooks, plugins and servers, and TAD never starts a `claude` that the repo brings.
+- In a repo that someone sent you with its `.git` folder, git's own settings can start programs when TAD asks git for the change. A repo that you cloned can't do that.
+- Your yes is a rule for GPT, not a lock. TAD tells GPT that no file in the repo can say yes for you, but that's no guarantee. With Codex's sandbox on, Codex asks you again before the command runs: look for `tad reviewer claude`. If you've switched the sandbox or its questions off, nothing else stops it. Your own `~/.codex/AGENTS.md` can say yes for you.

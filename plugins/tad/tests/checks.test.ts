@@ -186,6 +186,16 @@ test("a pass that can't be recorded is no pass, and says so", (context) => {
   assert.match(errorOutput, /passed, but .*can't be recorded/);
 });
 
+test("a failure is reported, also when the record of an earlier pass can't go", (context) => {
+  const repo = createShop(context, "false");
+  mkdirSync(join(repo, ".git/tad-passed"));
+  const { status, output } = tad(repo, "check");
+  assert.equal(status, 1);
+  assert.match(output, /earlier pass can't be removed/);
+  assert.match(output, /Failed with exit code 1/);
+  assert.match(output, /Nothing can be committed yet/);
+});
+
 test("runChecks says which check failed", (context) => {
   const repo = createShop(context, "false");
   const settings = { checks: ["false"], documents: [], allowDefaultBranch: false };

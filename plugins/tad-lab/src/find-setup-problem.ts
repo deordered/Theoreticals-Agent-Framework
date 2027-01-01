@@ -12,6 +12,9 @@ export type SetupProblem = {
   isLasting: boolean;
 };
 
+/** What keeps a run from being set up, and later runs too. */
+export class LastingProblem extends Error {}
+
 /**
  * Compares the set-up that Claude Code reports at its start with the one Lab asked for. It goes
  * on without a plugin or server that can't load, and the score would then be of something else.

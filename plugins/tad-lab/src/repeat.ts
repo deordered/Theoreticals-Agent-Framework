@@ -11,18 +11,21 @@ export type Suite = {
   /** Runs per case and arm. */
   runs: number;
   model: string;
+  isCodex?: boolean;
+  /** Of Codex, if that does the cases. */
   claudeCodeVersion: string;
   /** The tools that no run is offered. */
   without: string[];
 };
 
 export function startResults(suite: Suite): Results {
-  const { cases, arms, runs, model, claudeCodeVersion, without } = suite;
+  const { cases, arms, runs, model, isCodex, claudeCodeVersion, without } = suite;
   const firstCommand = arms.find((arm) => arm.firstCommand !== undefined)?.firstCommand;
   const agent = arms.find((arm) => arm.agent !== undefined)?.agent?.name;
   return {
     model,
     judgeModel: JUDGE_MODEL,
+    ...(isCodex && { isCodex }),
     claudeCodeVersion,
     labFingerprint: LAB_FINGERPRINT,
     runs,
@@ -50,8 +53,13 @@ export function repeatRuns(results: Results, suite: Suite, again: string | undef
   const now = startResults(suite);
   assertSame("model", results.model, now.model);
   assertSame("judge", results.judgeModel, now.judgeModel);
-  const advice = `. ${adviseOnVersion(results.claudeCodeVersion)}`;
-  assertSame("Claude Code version", results.claudeCodeVersion, now.claudeCodeVersion, advice);
+  const advice = `. ${adviseOnVersion(results)}`;
+  assertSame(
+    `${nameAgent(results)} version`,
+    results.claudeCodeVersion,
+    now.claudeCodeVersion,
+    advice,
+  );
   assertSame("version of Lab", results.labFingerprint, now.labFingerprint);
   const scored = new Set(
     currentRecords(results)
@@ -80,9 +88,14 @@ function lookUp(prints: object, name: string): unknown {
   return new Map(Object.entries(prints)).get(name);
 }
 
-/** What to do once Claude Code isn't the version any more that a file of results was made with. */
-export function adviseOnVersion(version: string): string {
-  return `--continue only works with Claude Code ${version}. Install that version again, or start over with another --out.`;
+/** What to do once the agent isn't the version any more that a file of results was made with. */
+export function adviseOnVersion(results: Results): string {
+  const { claudeCodeVersion: version } = results;
+  return `--continue only works with ${nameAgent(results)} ${version}. Install that version again, or start over with another --out.`;
+}
+
+function nameAgent({ isCodex }: Results): string {
+  return isCodex ? "Codex" : "Claude Code";
 }
 
 function assertSame(what: string, before: string, now: string, advice = ""): void {

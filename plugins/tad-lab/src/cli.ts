@@ -12,6 +12,7 @@ import {
 } from "./calibrate.ts";
 import { type LabCase, loadCases } from "./case.ts";
 import { findClaude, LIMIT_REACHED, readClaudeVersion } from "./claude.ts";
+import { prepareCodex } from "./codex.ts";
 import { dollars } from "./dollars.ts";
 import { estimateCaseCostUsd, needsApproval } from "./estimate.ts";
 import { workInParallel } from "./parallel.ts";
@@ -26,11 +27,12 @@ import { copySuite } from "./suite-copy.ts";
 import { inTemporaryFolder } from "./temporary-folder.ts";
 
 const DEFAULT_MODEL = "claude-sonnet-5-6";
+const DEFAULT_CODEX_MODEL = "gpt-6-luna";
 const USAGE = `Usage:
   tad-lab run <cases folder> --out <file> [--plugin <folder>]... [--arms plain,name]
       [--cases name,name] [--runs 5] [--model ${DEFAULT_MODEL}] [--limit 25] [--approved]
       [--first-command "/name:command"] [--without Tool,Tool]
-      [--agent name:agent]
+      [--agent name:agent] [--codex]
   tad-lab run <cases folder> --out <file> [--plugin <folder>]... --continue | --again <case>
   tad-lab verdict <file>
   tad-lab calibrate <cases folder> [--limit 25] [--approved]
@@ -42,8 +44,10 @@ at list price.
 one of the plugins, and only that plugin's arm gets it.
 --without leaves tools of Claude Code out, in every arm.
 --agent has an agent of the plugin do each case by itself, without Claude in between.
+--codex has OpenAI's Codex do the cases, one at a time, on ${DEFAULT_CODEX_MODEL} unless --model names
+another. The judge stays Claude. A first command starts with "$" there. It goes without --without.
 --continue adds the runs that are missing or have no score to a file of results. --again makes
-every run of one case again. Both take the cases, arms, runs, models, first command, agent and
+every run of one case again. Both take the cases, arms, runs, models, first command, agent, Codex and
 left-out tools from the file, and need each --plugin again. Only one Lab can work on a file at a time.`;
 
 const EXIT_FAILED = 1;
@@ -92,6 +96,7 @@ async function run(args: string[]): Promise<number> {
       "first-command": { type: "string" },
       without: { type: "string" },
       agent: { type: "string" },
+      codex: { type: "boolean" },
     },
   });
   const directory = readOnlyArgument(positionals);
@@ -106,22 +111,27 @@ async function run(args: string[]): Promise<number> {
     cases: caseNames = earlier && Object.keys(earlier.cases).join(),
     arms: armNames = earlier && Object.keys(earlier.arms).join(),
     runs: runCount = earlier ? String(earlier.runs) : "5",
-    model = earlier?.model ?? DEFAULT_MODEL,
+    codex: isCodex = earlier?.isCodex ?? false,
+    model = earlier?.model ?? (isCodex ? DEFAULT_CODEX_MODEL : DEFAULT_MODEL),
     "first-command": firstCommand = earlier?.firstCommand,
     without: toolNames = earlier?.without?.join(),
     agent: agentName = earlier?.agent,
   } = values;
-  if (!/^claude-[a-z]+-\d/.test(model)) {
-    throw new Error(`--model needs a full id such as ${DEFAULT_MODEL}, not "${model}"`);
+  const [pattern, example] = isCodex
+    ? [/^gpt-\d/, DEFAULT_CODEX_MODEL]
+    : [/^claude-[a-z]+-\d/, DEFAULT_MODEL];
+  if (!pattern.test(model)) {
+    throw new Error(`--model needs a full id such as ${example}, not "${model}"`);
   }
   const runs = readNumber("--runs", runCount);
   if (!Number.isInteger(runs) || runs < 1) throw new Error("--runs needs a whole number above 0");
   const limitUsd = readNumber("--limit", values.limit);
   const without = readTools(toolNames);
+  if (isCodex && without.length > 0) throw new Error("--without only knows Claude Code's tools");
   const originalCases = readCases(directory, caseNames);
   const originalArms =
     agentName === undefined
-      ? addFirstCommand(readArms(armNames, values.plugin), firstCommand)
+      ? addFirstCommand(readArms(armNames, values.plugin), firstCommand, isCodex ? "$" : "/")
       : [readAgentArm(values.plugin, agentName, [values.arms, firstCommand, toolNames])];
 
   return inTemporaryFolder(async (folder) => {
@@ -131,8 +141,9 @@ async function run(args: string[]): Promise<number> {
     }
     tellLeftOutTools(without);
     const claudeCommand = findClaude();
-    const claudeCodeVersion = await readClaudeVersion(claudeCommand);
-    const suite = { cases, arms, runs, model, claudeCodeVersion, without };
+    const codex = isCodex ? await prepareCodex(folder) : undefined;
+    const claudeCodeVersion = codex?.version ?? (await readClaudeVersion(claudeCommand));
+    const suite = { cases, arms, runs, model, isCodex, claudeCodeVersion, without };
     const results = earlier ? repeatRuns(earlier, suite, again) : startResults(suite);
     const { length: count } = listMissing(results);
     const estimateUsd = estimateResultsCostUsd(results, cases);
@@ -144,25 +155,39 @@ async function run(args: string[]): Promise<number> {
     }
     // Approval covers the estimate, not whatever it turns out to be.
     const budgetUsd = Math.max(limitUsd, estimateUsd);
-    const finished = await runSuite({ results, cases, arms, claudeCommand, budgetUsd, out });
+    const finished = await runSuite({
+      ...{ results, cases, arms, claudeCommand, codex, budgetUsd, out },
+    });
     const isValid = currentRecords(finished).every(({ outcome }) => outcome !== "not-valid");
     return !finished.partial && isValid ? 0 : EXIT_FAILED;
   });
 }
 
 type FixedOption = "cases" | "arms" | "runs" | "first-command" | "without" | "agent";
-type RepeatOptions = Partial<Record<FixedOption | "again", string>> & { continue: boolean };
+type RepeatOptions = Partial<Record<FixedOption | "again", string>> & {
+  continue: boolean;
+  codex?: boolean | undefined;
+};
 
 /** The file to add runs to, which fixes most of the other options. */
 function readEarlier(out: string, options: RepeatOptions): Results {
-  const { cases, arms, runs, again, "first-command": firstCommand, without, agent } = options;
+  const {
+    cases,
+    arms,
+    runs,
+    again,
+    "first-command": firstCommand,
+    without,
+    agent,
+    codex,
+  } = options;
   if (options.continue && again !== undefined) {
     throw new Error("use --continue or --again <case>, not both");
   }
-  const fixed = [cases, arms, runs, firstCommand, without, agent];
+  const fixed = [cases, arms, runs, firstCommand, without, agent, codex];
   if (fixed.some((value) => value !== undefined)) {
     throw new Error(
-      "adding to a file takes its cases, arms, runs, first command, agent and left-out tools from the file",
+      "adding to a file takes its cases, arms, runs, first command, agent, Codex and left-out tools from the file",
     );
   }
   const earlier = loadResults(out);
@@ -260,12 +285,16 @@ function readAgentArm(folders: string[], agentName: string, others: (string | un
 }
 
 /** Gives the command to the arm of the plugin that it names. */
-function addFirstCommand(arms: Arm[], firstCommand: string | undefined): Arm[] {
+function addFirstCommand(arms: Arm[], firstCommand: string | undefined, sign: "/" | "$"): Arm[] {
   if (firstCommand === undefined) return arms;
-  const [, plugin] = firstCommand.match(/^\/([^\s:]+):\S/) ?? [];
-  if (plugin === PLAIN || !arms.some(({ name }) => name === plugin)) {
+  const [, plugin] = firstCommand.slice(1).match(/^([^\s:]+):\S/) ?? [];
+  if (
+    !firstCommand.startsWith(sign) ||
+    plugin === PLAIN ||
+    !arms.some(({ name }) => name === plugin)
+  ) {
     throw new Error(
-      `--first-command needs a command of a plugin that runs, such as "/my-plugin:start", not "${firstCommand}"`,
+      `--first-command needs a command of a plugin that runs, such as "${sign}my-plugin:start", not "${firstCommand}"`,
     );
   }
   return arms.map((arm) => (arm.name === plugin ? { ...arm, firstCommand } : arm));

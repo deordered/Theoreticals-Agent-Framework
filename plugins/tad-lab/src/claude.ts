@@ -35,7 +35,7 @@ export function claudeFolder(): string {
 
 /** What to tell the user. How to go on comes after it. */
 export const LIMIT_REACHED =
-  "your usage limit is reached, or Claude Code can't use your account. Once that's settled,";
+  "your usage limit is reached, or your account can't be used. Once that's settled,";
 
 /**
  * One line of `claude -p --output-format stream-json`, with only the fields Lab reads. Lab adds a
@@ -109,6 +109,8 @@ export async function runClaude(options: {
   command: string;
   args: string[];
   cwd: string;
+  /** What messages call the program. */
+  name?: string;
   /** For a request with all answers after it. */
   timeoutMs: number;
   /** What to count when Claude Code doesn't say what it cost. */
@@ -122,7 +124,8 @@ export async function runClaude(options: {
   /** How long it may go on after a good end, with what it left in the background. */
   leftoverMs?: number;
 }): Promise<ClaudeOutcome> {
-  const { command, cwd, timeoutMs, estimateUsd, reply, variables = {} } = options;
+  const { command, name = "claude", cwd, timeoutMs } = options;
+  const { estimateUsd, reply, variables = {} } = options;
   const { maxTurns = Number.POSITIVE_INFINITY, input = "", leftoverMs = LEFTOVER_MS } = options;
   const talk = startConversation(reply, maxTurns, leftoverMs);
   try {
@@ -145,13 +148,13 @@ export async function runClaude(options: {
     // A good result still counts when Claude Code didn't end by itself afterwards.
     const isTooLate = ended.timedOut && !isGood(result);
     const failure = !talk.isReadable
-      ? "claude printed a line that can't be read"
+      ? `${name} printed a line that can't be read`
       : (replyError ??
         (isTooLate
-          ? `claude took longer than ${timeoutMs / 1000} seconds for one request`
+          ? `${name} took longer than ${timeoutMs / 1000} seconds for one request`
           : hasTooManyTurns
-            ? `claude needed more than ${maxTurns} turns`
-            : describeFailure(result, ended)));
+            ? `${name} needed more than ${maxTurns} turns`
+            : describeFailure(name, result, ended)));
     const { total_cost_usd: costUsd = result?.total_cost_usd } = lastResult ?? {};
     const { modelUsage = {} } = result ?? lastResult ?? {};
     // Each result has the total so far, so only work after the last one can be missing from it.
@@ -229,13 +232,17 @@ function hasHitLimit(events: StreamEvent[]): boolean {
   );
 }
 
-function describeFailure(result: StreamEvent | null, ended: ProcessResult): string | null {
+function describeFailure(
+  name: string,
+  result: StreamEvent | null,
+  ended: ProcessResult,
+): string | null {
   if (result && (result.is_error || result.subtype !== "success")) {
     const { subtype, result: reply = "", errors = [] } = result;
-    return ["claude failed:", subtype, reply, ...errors].filter((text) => text !== "").join(" ");
+    return [`${name} failed:`, subtype, reply, ...errors].filter((text) => text !== "").join(" ");
   }
   if (ended.status !== 0 && !ended.timedOut) {
-    return `claude ended with exit code ${ended.status}: ${ended.errorOutput.trim().slice(-500)}`;
+    return `${name} ended with exit code ${ended.status}: ${ended.errorOutput.trim().slice(-500)}`;
   }
-  return result ? null : "claude ended without a result";
+  return result ? null : `${name} ended without a result`;
 }

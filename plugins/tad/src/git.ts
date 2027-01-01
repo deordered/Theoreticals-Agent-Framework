@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmdirSync } from "node:fs";
+import { join } from "node:path";
 
 /** Variables that would lead git to another repo than the one in the folder. */
 const LEADS_ELSEWHERE = ["GIT_COMMON_DIR", "GIT_DIR", "GIT_OBJECT_DIRECTORY", "GIT_WORK_TREE"];
@@ -27,6 +29,8 @@ export function tryGit(folder: string, args: string[], options: GitOptions = {})
     encoding,
     env: environment,
     maxBuffer: Number.POSITIVE_INFINITY,
+    // Codex's sandbox refuses a pipe for the input.
+    stdio: ["ignore", "pipe", "pipe"],
   });
   if (error) throw new Error(`can't start git: ${error.message}`);
   return { status, output: stdout, errorOutput: stderr } satisfies GitResult;
@@ -45,6 +49,18 @@ export function findRoot(folder: string): string | null {
   return status === 0 && output !== "\n" ? output.replace(/\n$/, "") : null;
 }
 
+/** False in Codex's sandbox, which keeps commands from changing what git has recorded. */
+export function canRecord(root: string): boolean {
+  const folder = runGit(root, ["rev-parse", "--absolute-git-dir"]).replace(/\n$/, "");
+  try {
+    // Only a real write tells: some sandboxes refuse it where the folder's rights allow it.
+    rmdirSync(mkdtempSync(join(folder, "tad-")));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const DEFAULT_BRANCHES = ["main", "master"];
 const BRANCH = "refs/heads/";
 
@@ -60,6 +76,17 @@ export function isDefaultBranch(root: string, branch: string): boolean {
   return remoteDefault === null
     ? DEFAULT_BRANCHES.includes(branch)
     : remoteDefault === `refs/remotes/origin/${branch}`;
+}
+
+/** The full name of the default branch, the remote's if it has one, or null if none is known. */
+export function findDefaultBranch(root: string): string | null {
+  const exists = (ref: string) =>
+    tryGit(root, ["rev-parse", "--quiet", "--verify", `${ref}^{commit}`]).status === 0;
+  const remoteDefault = readLink(root, "refs/remotes/origin/HEAD");
+  const refs = ["refs/remotes/origin/", BRANCH].flatMap((place) =>
+    DEFAULT_BRANCHES.map((name) => place + name),
+  );
+  return [...(remoteDefault === null ? [] : [remoteDefault]), ...refs].find(exists) ?? null;
 }
 
 /** The full name of the ref that a ref such as HEAD leads to. A tag can share a short name. */

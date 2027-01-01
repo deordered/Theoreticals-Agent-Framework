@@ -21,6 +21,9 @@ export type ResultRecord = RunRecord &
 export type Results = {
   model: string;
   judgeModel: string;
+  /** Whether Codex did the cases. Missing when it was Claude Code. */
+  isCodex?: true;
+  /** Of Codex, if that did the cases. */
   claudeCodeVersion: string;
   /** Of Lab's own code. */
   labFingerprint: string;
@@ -114,7 +117,8 @@ function assertComplete(results: Results): void {
   }
   const mixed = records.filter((record) => !fits(record, results)).map(describeRun);
   if (mixed.length > 0) {
-    const what = "another Claude Code version, plugin, case or version of Lab than the file names";
+    const what =
+      "another version of Claude Code or Codex, plugin, case or version of Lab than the file names";
     throw new Error(`these runs were made with ${what}:\n${mixed.join("\n")}`);
   }
   const arms = Object.keys(results.arms);

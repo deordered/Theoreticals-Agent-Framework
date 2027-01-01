@@ -1,7 +1,7 @@
 {
   "name": "theoreticals-agentic-development",
-  "version": "0.1.5",
-  "description": "Theoreticals Agentic Development: a Claude Code plugin for your work, and a lab that tests plugins",
+  "version": "0.2.0",
+  "description": "Theoreticals Agentic Development: a plugin for your work in Claude Code and Codex, and a lab that tests plugins",
   "private": true,
   "license": "MIT",
   "author": "Theoreticals <hello@theoreticals.ai> (https://theoreticals.ai)",

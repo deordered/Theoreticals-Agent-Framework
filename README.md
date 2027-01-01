@@ -7,9 +7,9 @@
   </picture>
 </h1>
 
-**Theoreticals Agentic Development (TAD) is a Claude Code plugin with one command.** It starts new work or finishes half-done work, also what another workflow left behind.
+**Theoreticals Agentic Development (TAD) is a plugin with one command, for Claude Code and Codex.** It starts new work or finishes half-done work, also what another workflow left behind.
 
-[Install](#install) · [What you see](#what-you-see) · [Settings](#settings) · [Results](#results) · [TAD&nbsp;Lab](plugins/tad-lab/README.md)
+[Install](#install) · [Codex](#in-codex) · [What you see](#what-you-see) · [Settings](#settings) · [Results](#results) · [TAD&nbsp;Lab](plugins/tad-lab/README.md)
 
 ## How it works
 
@@ -71,11 +71,52 @@ For one repo only, use its `.claude/settings.local.json`, and keep that file out
 | T3 Code | Yes, version 0.1.18. With the list switched on, its desktop and web app show TAD's tasks too. Its mobile app doesn't, as of 31 December 2026 |
 | `claude -p`, where no dialog can open | Yes. TAD asks in plain text and waits for your next message |
 | Claude Code's desktop app, web app and editor extensions | Not yet |
-| Codex | Not made for it: no commit guard there. Is TAD in your Codex already? [Update or remove it](SECURITY.md#tad-in-codex) |
+| Codex in a terminal | Yes, version 0.180.0, with GPT-6 Luna. [What differs](#in-codex). Is an older TAD in your Codex? [Update or remove it](SECURITY.md#tad-in-codex) |
 
 TAD is made for Linux, macOS and WSL2. On macOS, its tests pass, but we haven't used it there yet.
 
+## In Codex
+
+**This is an early version.** In our first tests, TAD in Codex took two to eight times as long as GPT alone, and used two to eight times as many tokens. The full speed test is still missing. [What we know so far](docs/lab/tad-0.2.0-codex.md).
+
+You need Codex 0.180.0 or later, Node 24 or later, and git:
+
+```sh
+codex plugin marketplace add deordered/Theoreticals-Agentic-Development
+codex plugin add tad@tad
+```
+
+Then start Codex in your repo. It asks whether you trust TAD's hook. **Commits are guarded only if you do, and only in a repo with [`.claude/tad.json`](#settings).** Then type `$tad:start-work`, with what you want.
+
+To update TAD, **close Codex first**: an open session loses its guard. Then run both, start Codex again, and trust the hook again:
+
+```sh
+codex plugin marketplace upgrade tad
+codex plugin add tad@tad
+```
+
+| What differs | In Codex |
+|---|---|
+| Who builds and reviews | GPT. The review is done by a helper on the strongest model that Codex lists for helpers, which can be the one that built it |
+| When you get the answer | After the review, not before it |
+| Claude as reviewer | If Claude Code is on your computer, TAD asks once per thread whether Claude may review instead. [More below](#claude-as-reviewer) |
+| Approvals | Codex's sandbox can't write to `.git`, so Codex asks you before each commit. TAD's checks run outside the sandbox then too. Choose "Yes, proceed", not "don't ask again" |
+| Questions | Mostly in plain text |
+| Task list | The table at the end of each answer |
+
+### Claude as reviewer
+
+In our test, Claude found every planted fault and never called a right change wrong. GPT-6 Luna found 84% of the faults, and called almost half of the right changes wrong. So TAD recommends Claude, and asks you first. We haven't compared it with stronger GPT models.
+
+- **Your code then goes to Anthropic,** through your own Claude Code and your plan there: what you asked for and answered, the change, the names of changed files, and each file of the repo that Claude opens.
+- Claude can only read. It runs no commands, and none of the repo's hooks, plugins or settings.
+- Files and folders such as `.env`, `.env.local` or `prod.env` stay on your computer. Other files with secrets don't: Claude is told not to open what git ignores, but nothing stops it.
+- Without a yes, GPT should review. "Go with what you recommend" counts as a yes to Claude. That's a rule for GPT, not a lock. With Codex's sandbox on, Codex asks you once more before it runs `tad reviewer claude`.
+- A yes to Claude isn't a yes to the commit.
+
 ## What you see
+
+These examples are from Claude Code.
 
 **A small change.** You type:
 
@@ -128,7 +169,7 @@ Without "and commit", no review starts yet, and Claude names the risk. Once you 
 - Type `/tad:start-work` alone to go on with what's half done. Only you can start the command.
 - For bigger work, TAD writes one plan in `docs/plans/`, for an agent that knows nothing else. Small changes get no file.
 - Your efficient model builds planned work, and your strongest one reviews. In Claude Code, that's Sonnet and Opus. Say so if you want another builder.
-- Your `CLAUDE.md` wins over TAD's rules. But no file can approve pushing, deploying, deleting or work outside the repo. Only you can.
+- Your `CLAUDE.md`, or `AGENTS.md` in Codex, wins over TAD's rules. But no file can approve pushing, deploying, deleting or work outside the repo. Only you can.
 - TAD also finishes what another workflow left, in that plan's own file. We tried it with Superpowers and Spec Kit, not yet with OpenSpec. If the other plugin is still on, TAD's rules come first.
 
 ## Settings
@@ -170,7 +211,9 @@ A small change without lasting harm is tested, not reviewed, and so is a price o
 
 ## Results
 
-**TAD 0.1.4 misses both of our speed limits, and costs about three times as much as plain Claude.** We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Five tasks ran three times per side, two once.
+These are for Claude Code. [Codex has its own page](docs/lab/tad-0.2.0-codex.md).
+
+**TAD 0.1.4 misses both of our speed limits, and costs about three times as much as plain Claude.** Its rules for Claude Code are the same in 0.2.0. We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Five tasks ran three times per side, two once.
 
 | | Plain Claude | TAD |
 |---|---|---|
@@ -197,9 +240,16 @@ claude plugin marketplace remove tad
 
 The first switches TAD off (`enable` brings it back), the others remove it. After either, start new Claude Code sessions; in those from before, also when resumed, the guard stays on. Your repo keeps working; you can delete `.claude/tad.json`.
 
+In Codex, close it first, then:
+
+```sh
+codex plugin remove tad@tad
+codex plugin marketplace remove tad
+```
+
 ## Good to know
 
-TAD itself sends nothing anywhere. [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
+TAD itself sends nothing anywhere, with one exception that needs your yes: [Claude as reviewer in Codex](#claude-as-reviewer). [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
 
 ## About Theoreticals
 

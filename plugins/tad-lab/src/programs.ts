@@ -6,7 +6,7 @@ import { delimiter, dirname, join, sep } from "node:path";
 
 const { PATH = "" } = process.env;
 /** Without the plugins of a Claude Code session that Lab was started from, so no arm gets those. */
-const OWN_PATH = PATH.split(delimiter)
+export const OWN_PATH = PATH.split(delimiter)
   .filter((bin) => !existsSync(join(dirname(bin), ".claude-plugin")))
   .join(delimiter);
 

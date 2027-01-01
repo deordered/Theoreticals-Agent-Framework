@@ -14,8 +14,9 @@ const OTHER_MODEL_FACTOR = 3;
 /** What one question to the judge usually costs. The shipped examples average $0.006. */
 export const JUDGE_COST_USD = 0.01;
 
-/** One run without its judge. */
+/** One run without its judge. Codex counts towards your plan at OpenAI, and has no price here. */
 export function estimateRunCostUsd({ followUps, maxTurns }: LabCase, model: string): number {
+  if (!model.startsWith("claude-")) return 0;
   const firstUsd = FIRST_MESSAGE_USD + maxTurns * ALLOWED_TURN_USD;
   const runUsd = firstUsd + followUps.length * LATER_MESSAGE_USD;
   return model.startsWith("claude-sonnet-") ? runUsd : runUsd * OTHER_MODEL_FACTOR;

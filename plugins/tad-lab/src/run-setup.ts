@@ -1,7 +1,7 @@
 /** Everything a run gets: its repo, its settings, and how Claude Code is started. */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import type { LabCase } from "./case.ts";
 import { claudeFolder } from "./claude.ts";
 import { findPrograms, hiddenFolders } from "./programs.ts";
@@ -12,6 +12,8 @@ export type RunSetup = {
   repo: string;
   /** The repo's only commit, which the checks' own copy must have too. */
   firstCommit: string;
+  /** Of the agent's program: Claude Code, or what stands between Lab and Codex. */
+  command: string;
   args: string[];
   variables: Record<string, string>;
   pluginDirectories: string[];
@@ -76,20 +78,14 @@ export async function setUpRun(
   folder: string,
   labCase: LabCase & StartingRepo,
   arm: Arm,
-  tools: string[],
+  { tools, model, claudeCommand }: { tools: string[]; model: string; claudeCommand: string },
 ): Promise<RunSetup> {
   // Named after the project, as a real repo would be.
   const repo = join(folder, labCase.project);
   const firstCommit = await prepareRepo(repo, labCase);
   mkdirSync(join(folder, "tmp"));
+  const pluginDirectories = copyPlugins(folder, arm);
   const plugins = join(folder, "plugins");
-  mkdirSync(plugins);
-  // A plugin can write to its own folder, so no two runs share one.
-  const pluginDirectories = arm.pluginDirectories.map((directory, index) => {
-    const copy = join(plugins, String(index));
-    cpSync(directory, copy, { recursive: true });
-    return copy;
-  });
   const storage = join(plugins, "storage");
   mkdirSync(storage);
 
@@ -114,7 +110,9 @@ export async function setUpRun(
     repo,
     firstCommit,
     pluginDirectories,
+    command: claudeCommand,
     args: [
+      ...["-p", "--model", model, ...(arm.agent ? ["--agent", arm.agent.name] : [])],
       ...["--setting-sources", "project", "--strict-mcp-config"],
       ...["--mcp-config", writeJson("mcp.json", { mcpServers: { lab: host } })],
       ...["--settings", writeJson("settings.json", limitReads(labCase, plugins, folders))],
@@ -137,6 +135,17 @@ export async function setUpRun(
   };
 }
 
+/** A plugin can write to its own folder, so no two runs share one. */
+export function copyPlugins(folder: string, { pluginDirectories }: Arm): string[] {
+  const plugins = join(folder, "plugins");
+  mkdirSync(plugins);
+  return pluginDirectories.map((directory, index) => {
+    const copy = join(plugins, String(index));
+    cpSync(directory, copy, { recursive: true });
+    return copy;
+  });
+}
+
 /**
  * Creates the project's repo with the sandbox switched on and the case's change in it, and returns
  * its only commit.
@@ -150,13 +159,19 @@ export async function prepareRepo(repo: string, labCase: StartingRepo): Promise<
   return firstCommit;
 }
 
+/** What crashed programs had in memory, and what every program has logged. */
+const SYSTEM_RECORDS = ["/var/lib/systemd/coredump", "/var/log"];
+
+/** Your files, live programs, their records, other runs and the cases' answers. */
+export function closedFolders({ source }: LabCase): string[] {
+  const lab = join(import.meta.dirname, "..");
+  const { CODEX_HOME: codex } = process.env;
+  const others = [claudeFolder(), ...(codex ? [resolve(codex)] : []), tmpdir(), "/var/tmp"];
+  return [...new Set([...hiddenFolders(), ...SYSTEM_RECORDS, ...others, lab, dirname(source)])];
+}
+
 /** Closes your files, other runs and the cases' answers to a run. */
 function limitReads(labCase: LabCase, plugins: string, programs: string[]) {
-  const lab = join(import.meta.dirname, "..");
-  const denyRead = [
-    ...hiddenFolders(),
-    ...[claudeFolder(), tmpdir(), "/var/tmp", lab, dirname(labCase.source)],
-  ];
   return {
     permissions: {
       blockReadsOutsideWorkingDirectories: true,
@@ -164,7 +179,7 @@ function limitReads(labCase: LabCase, plugins: string, programs: string[]) {
     },
     sandbox: {
       filesystem: {
-        denyRead: [...new Set(denyRead)],
+        denyRead: closedFolders(labCase),
         allowRead: [plugins, ...programs],
         // Hooks run outside the sandbox, so a run mustn't be able to change them.
         denyWrite: [plugins],

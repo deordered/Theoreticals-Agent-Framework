@@ -74,14 +74,17 @@ export type Agent = {
   /** As Claude Code knows it, such as "my-plugin:reviewer". */
   name: string;
   tools: string[];
+  /** What its file tells it. */
+  instructions: string;
 };
 
 export function readAgent({ name: plugin, directory }: Plugin, name: string): Agent {
   const file = join(directory, "agents", `${name}.md`);
   if (!existsSync(file)) throw new Error(`${plugin} has no agent ${name}: ${file} isn't there`);
-  const [, heading = ""] = readFileSync(file, "utf8").match(/^---\n(.*?)\n---\n/s) ?? [];
+  const [, heading = "", instructions = ""] =
+    readFileSync(file, "utf8").match(/^---\n(.*?)\n---\n(.*)$/s) ?? [];
   const tools = heading.match(/^tools: *(.+)$/m)?.[1]?.split(/, */) ?? [];
   if (tools.length === 0)
     throw new Error(`${file} has to name its tools, as in "tools: Read, Bash"`);
-  return { name: `${plugin}:${name}`, tools };
+  return { name: `${plugin}:${name}`, tools, instructions: instructions.trim() };
 }

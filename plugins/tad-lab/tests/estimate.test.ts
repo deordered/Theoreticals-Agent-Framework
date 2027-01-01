@@ -33,6 +33,10 @@ test("another model should cost three times as much", () => {
   assert.equal(estimateCaseCostUsd(labCase, "claude-opus-5-6").toFixed(3), "0.505");
 });
 
+test("Codex has no price, so only the judge counts", () => {
+  assert.equal(estimateCaseCostUsd(labCase, "gpt-6-luna").toFixed(3), "0.010");
+});
+
 test("a later message costs less than the first, and /compact needs no judge", () => {
   const longCase = { ...labCase, followUps: ["Go on", "/compact"] };
   assert.equal(estimateCaseCostUsd(longCase, "claude-sonnet-5-6").toFixed(3), "0.265");

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$PLUGIN_ROOT/codex/before-command.sh\"",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

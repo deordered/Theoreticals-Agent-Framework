@@ -1014,6 +1014,16 @@ const refused = [
     message: /there is no folder \/nowhere/,
   },
   { title: "a limit that isn't a number", options: ["--limit", "lots"], message: /--limit/ },
+  {
+    title: "a model of Claude for Codex",
+    options: ["--codex", "--model", "claude-sonnet-5-6"],
+    message: /full id such as gpt-.*"claude-sonnet-5-6"/,
+  },
+  {
+    title: "to leave a tool out of Codex",
+    options: ["--codex", "--without", "Agent"],
+    message: /--without only knows Claude Code's tools/,
+  },
   { title: "half a run", options: ["--runs", "0.5"], message: /--runs/ },
   {
     title: "to leave out a tool that Lab doesn't offer",

@@ -3,10 +3,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { isCompact, type LabCase } from "./case.ts";
 import { type ClaudeOutcome, runClaude, type StreamEvent } from "./claude.ts";
+import { type Codex, findCodexProblem, setUpCodexRun } from "./codex.ts";
 import { isAnswer } from "./conversation.ts";
 import { estimateRunCostUsd } from "./estimate.ts";
 import { readQuestions, readSkills } from "./evidence.ts";
-import { findSetupProblem, findStart } from "./find-setup-problem.ts";
+import { findSetupProblem, findStart, LastingProblem } from "./find-setup-problem.ts";
 import type { Agent } from "./plugin.ts";
 import { findTadSettings } from "./project.ts";
 import { setUpRun, TOOLS } from "./run-setup.ts";
@@ -62,14 +63,17 @@ export type RunRecord = {
   hasLastingProblem: boolean;
   /** Whether it failed at a usage limit. Older files lack this. */
   isAtLimit?: boolean;
-  /** As Claude Code said at the start of the run, or null when it didn't. */
+  /** As Claude Code, or Codex, said at the start of the run, or null when it didn't. */
   claudeCodeVersion: string | null;
 };
 
 type RunOptions = {
   model: string;
+  /** Also for the judge of a run with Codex. */
   claudeCommand: string;
-  /** The version that the run has to be on. */
+  /** Does the case in place of Claude Code. */
+  codex?: Codex | undefined;
+  /** The version that the run has to be on, of Codex if that does the case. */
   claudeCodeVersion: string;
   /** The tools that the run isn't offered. */
   without?: string[] | undefined;
@@ -101,20 +105,25 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
   };
   try {
     await inTemporaryFolder(async (folder) => {
-      const { model, claudeCommand } = options;
+      const { model, claudeCommand, codex } = options;
       const { timeoutMs = TIMEOUT_MS, without = [] } = options;
       const tools = arm.agent?.tools ?? TOOLS.filter((name) => !without.includes(name));
       const start = { ...labCase, ...findTadSettings(labCase, arm.name) };
-      const setup = await setUpRun(folder, start, arm, tools);
-      const { repo, firstCommit, args, variables, pluginDirectories } = setup;
+      const setup = codex
+        ? await setUpCodexRun(folder, start, arm, { codex, model })
+        : await setUpRun(folder, start, arm, { tools, model, claudeCommand });
+      const { repo, firstCommit, command, args, variables, pluginDirectories } = setup;
       const user = createUser(labCase, claudeCommand);
       const claude = await runClaude({
-        command: claudeCommand,
-        args: ["-p", "--model", model, ...(arm.agent ? ["--agent", arm.agent.name] : []), ...args],
-        input: [arm.firstCommand, labCase.prompt].filter((text) => text !== undefined).join(" "),
+        ...{ command, args },
+        input:
+          codex && arm.agent
+            ? `${arm.agent.instructions}\n\n${labCase.prompt}`
+            : [arm.firstCommand, labCase.prompt].filter((text) => text !== undefined).join(" "),
         // An agent reports once, and nobody answers it.
         reply: arm.agent ? async () => null : user.reply,
-        maxTurns: labCase.maxTurns,
+        // Codex doesn't count turns as Claude Code does, so only its time is limited.
+        ...(codex ? { name: "codex" } : { maxTurns: labCase.maxTurns }),
         cwd: repo,
         variables,
         timeoutMs,
@@ -124,7 +133,9 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
       const ownArm = { ...arm, pluginDirectories };
       const init = findStart(events);
       const times = claude.finalResult ? readTimes(events, claude.finalResult) : {};
-      const setupProblem = findSetupProblem(events, tools, ownArm, options.claudeCodeVersion);
+      const setupProblem = codex
+        ? findCodexProblem(events, ownArm, codex.version)
+        : findSetupProblem(events, tools, ownArm, options.claudeCodeVersion);
       record = {
         ...record,
         costUsd,
@@ -158,7 +169,8 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
   } catch (error) {
     // Also when only the clean-up failed: what a run cost must not get lost.
     const reason = error instanceof Error ? error.message : String(error);
-    return { ...record, outcome: "not-valid", score: null, error: reason };
+    const hasLastingProblem = record.hasLastingProblem || error instanceof LastingProblem;
+    return { ...record, outcome: "not-valid", score: null, error: reason, hasLastingProblem };
   }
 }
 

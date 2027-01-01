@@ -23,13 +23,17 @@ import type { Results } from "./results.ts";
  * another Lab could claim that one.
  */
 export async function claimResults(file: string): Promise<string> {
+  const taken = `another Lab is working on ${file}. Wait for it to end, or name another file`;
+  return claim(file, taken);
+}
+
+/** The same for any path. `taken` is what to say when another Lab has it. */
+export async function claim(file: string, taken: string): Promise<string> {
   const path = realPath(resolve(file));
   const name = createHash("sha256").update(path).digest("hex");
-  const claim = createServer().unref().listen(`\0tad-lab-${name}`);
-  await once(claim, "listening").catch((error: NodeJS.ErrnoException) => {
-    throw error.code === "EADDRINUSE"
-      ? new Error(`another Lab is working on ${file}. Wait for it to end, or name another file`)
-      : error;
+  const socket = createServer().unref().listen(`\0tad-lab-${name}`);
+  await once(socket, "listening").catch((error: NodeJS.ErrnoException) => {
+    throw error.code === "EADDRINUSE" ? new Error(taken) : error;
   });
   return path;
 }

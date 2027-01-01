@@ -229,7 +229,7 @@ const refused = [
       title: `a run with another ${field} than the file's`,
       results: results(both.with(7, { ...(both[7] as ResultRecord), [field]: "2" })),
       message:
-        /another Claude Code version, plugin, case or version of Lab.*case-a \(tad, run 3\)/s,
+        /another version of Claude Code or Codex, plugin, case or version of Lab.*case-a \(tad, run 3\)/s,
     }),
   ),
   {

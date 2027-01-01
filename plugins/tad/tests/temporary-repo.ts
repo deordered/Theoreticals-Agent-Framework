@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-// Your own git settings mustn't change a test, and neither may a Claude session that runs the tests:
-// it can have this very guard in its variables.
+// Your own git settings mustn't change a test, and neither may a Claude or Codex session that runs
+// the tests: it can have this very guard in its variables.
 for (const name of Object.keys(process.env)) {
-  if (/^(GIT_|CLAUDE)/.test(name)) delete process.env[name];
+  if (/^(GIT_|CLAUDE|CODEX|TAD_)/.test(name)) delete process.env[name];
 }
 Object.assign(process.env, { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" });
 // Inside a test run, this variable makes a nested `node --test` skip every file.

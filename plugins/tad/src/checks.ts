@@ -13,6 +13,9 @@ export type CheckResult = {
   changedFiles: string[];
 };
 
+/** All checks passed, and only the record of it is missing. */
+export class UnrecordedPass extends Error {}
+
 /**
  * Runs the checks in order in the repo's top folder until one fails. When all pass and no file
  * changed meanwhile, it records that exactly these files passed. Otherwise any older record goes.
@@ -23,14 +26,14 @@ export function runChecks(root: string, settings: Settings, print = console.log)
     print(`$ ${check}`);
     const problem = runCheck(root, check, print);
     if (problem !== null) {
-      removeRecord(root);
+      removeRecord(root, print);
       print(`${problem}: ${check}`);
       return { passed: false, failedCheck: check, changedFiles: [] };
     }
   }
   const changedFiles = compare(before, readFileVersions(root));
   if (changedFiles.length > 0) {
-    removeRecord(root);
+    removeRecord(root, print);
     return { passed: false, failedCheck: null, changedFiles };
   }
   record(root, describePass(combine(before), settings));
@@ -90,10 +93,16 @@ function record(root: string, pass: string): void {
   } catch (error) {
     rmSync(draft, { force: true });
     const reason = error instanceof Error ? error.message : error;
-    throw new Error(`the checks passed, but that can't be recorded: ${reason}`);
+    throw new UnrecordedPass(`the checks passed, but that can't be recorded: ${reason}`);
   }
 }
 
-function removeRecord(root: string): void {
-  rmSync(recordFile(root), { force: true });
+/** What the checks found counts more than a record that stays, as in a sandbox. */
+function removeRecord(root: string, print: (text: string) => void): void {
+  try {
+    rmSync(recordFile(root), { force: true });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : error;
+    print(`The record of an earlier pass can't be removed: ${reason}`);
+  }
 }

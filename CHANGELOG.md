@@ -11,6 +11,23 @@
 
 # Changes
 
+## 0.2.0, 1 January 2027
+
+**TAD now works in Codex too, as an early version.** It's much slower there than GPT alone: two to eight times in the three tasks we could compare. Our speed test isn't finished. [What we know](docs/lab/tad-0.2.0-codex.md). In Claude Code, TAD's rules and its guard work as in 0.1.5.
+
+In Codex:
+
+- `$tad:start-work` follows the same rules as in Claude Code, with Codex's own tools.
+- Git refuses a commit whose files didn't pass your repo's checks. For that, your repo needs `.claude/tad.json`, and you trust TAD's hook once, and again after each update.
+- If Claude Code is on your computer, TAD asks whether Claude may review risky changes instead of GPT. Your code then goes to Anthropic, so GPT has to ask you first. `.env` files stay on your computer. [What else to know](README.md#claude-as-reviewer).
+- Codex's sandbox and your own rules for commands stay as they are. [The limits](SECURITY.md#tad-in-codex).
+
+In TAD Lab:
+
+- `--codex` gives the tasks to Codex instead of Claude. It gets a folder and a sign-in of its own.
+- What Claude runs in a test can no longer read your computer's crash dumps and system logs.
+- One planted fault had a proof that failed from 1 January 2027 on. It no longer depends on the date.
+
 ## 0.1.5, 31 December 2026
 
 **Security:** if TAD is in your Codex, update or remove it there before you use Codex again. TAD is made for Claude Code, but Codex can install it too, also when it imports your Claude Code setup. If you then trusted its hooks, Codex ran them wrongly: parts of a command that the model wrote could run outside the sandbox, before you were asked. Now Codex loads none of TAD's hooks. Updating TAD in Claude Code doesn't update it in Codex. [What to do](SECURITY.md#tad-in-codex). In Claude Code nothing was wrong, and nothing changes.

@@ -25,11 +25,15 @@ export class SettingsError extends Error {
 
 const WHOLE_FILE = "(the whole file)";
 
+/** Also true when it's a link that leads nowhere. */
+export function hasSettings(root: string): boolean {
+  return lstatSync(join(root, SETTINGS_FILE), { throwIfNoEntry: false }) !== undefined;
+}
+
 /** Reads the settings of the repo in `root`, or gives null when it has none. */
 export function loadSettings(root: string): Settings | null {
-  const file = join(root, SETTINGS_FILE);
-  if (!lstatSync(file, { throwIfNoEntry: false })) return null;
-  const content = readJson(file);
+  if (!hasSettings(root)) return null;
+  const content = readJson(join(root, SETTINGS_FILE));
   if (typeof content !== "object" || content === null || Array.isArray(content)) {
     throw new SettingsError(WHOLE_FILE, 'must be an object, such as {"checks": ["npm test"]}');
   }

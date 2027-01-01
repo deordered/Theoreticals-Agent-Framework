@@ -4,6 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { assertReady, assertSocat } from "./assert-ready.ts";
 import type { LabCase } from "./case.ts";
 import { LIMIT_REACHED } from "./claude.ts";
+import { type Codex, describeSignIn } from "./codex.ts";
 import { dollars } from "./dollars.ts";
 import { workInParallel } from "./parallel.ts";
 import { adviseOnVersion } from "./repeat.ts";
@@ -18,12 +19,13 @@ export async function runSuite(suite: {
   cases: LabCase[];
   arms: Arm[];
   claudeCommand: string;
+  codex?: Codex | undefined;
   /** No new run starts once the real cost is above this. */
   budgetUsd: number;
   out: string;
 }): Promise<Results> {
-  const { cases, arms, claudeCommand, budgetUsd, out } = suite;
-  assertSocat();
+  const { cases, arms, claudeCommand, codex, budgetUsd, out } = suite;
+  if (!codex) assertSocat();
   await assertReady(cases);
   const transcripts = createTranscriptFolder(out);
   const results = { ...suite.results };
@@ -45,9 +47,9 @@ export async function runSuite(suite: {
       const labCase = find(cases, slot.caseName);
       const arm = find(arms, slot.arm);
       const transcript = join(transcripts, nameTranscript(slot, results));
-      const options = { model, claudeCommand, claudeCodeVersion, without, transcript };
+      const options = { model, claudeCommand, codex, claudeCodeVersion, without, transcript };
       const run = await runCase(labCase, arm, options);
-      stop ||= describeStop(run, claudeCodeVersion);
+      stop ||= describeStop(run, results, codex);
       spentUsd += run.costUsd + run.judgeCostUsd;
       const record: ResultRecord = {
         run: slot.run,
@@ -73,6 +75,7 @@ export async function runSuite(suite: {
       }
       console.log(`${describeRun(slot)}: ${describeOutcome(run)}`);
     },
+    codex ? 1 : undefined,
   );
   // The last try, for whatever couldn't be saved before.
   save();
@@ -83,14 +86,18 @@ export async function runSuite(suite: {
 }
 
 /** Why later runs would fail as well, or "" when they wouldn't. */
-function describeStop(run: RunRecord, claudeCodeVersion: string): string {
-  if (run.isAtLimit) return `${LIMIT_REACHED} add --continue.`;
+function describeStop(run: RunRecord, results: Results, codex: Codex | undefined): string {
+  if (run.isAtLimit) {
+    const signIn = codex
+      ? ` If it's Codex's, sign in again:\n  ${describeSignIn(codex.command)}`
+      : "";
+    return `${LIMIT_REACHED} add --continue.${signIn}`;
+  }
   if (!run.hasLastingProblem) return "";
   // A plugin that can't load, or an update of Claude Code.
-  const advice =
-    run.claudeCodeVersion === claudeCodeVersion
-      ? ONCE_REPAIRED
-      : adviseOnVersion(claudeCodeVersion);
+  const advice = [null, results.claudeCodeVersion].includes(run.claudeCodeVersion)
+    ? ONCE_REPAIRED
+    : adviseOnVersion(results);
   return `other runs would be set up wrong too. ${advice}`;
 }
 

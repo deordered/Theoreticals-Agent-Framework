@@ -1,9 +1,12 @@
 import { hasPassed } from "./checks.ts";
 import { type Change, listChanges } from "./code-version.ts";
+import { COMMIT_IN_ONE_COMMAND } from "./codex-advice.ts";
 import { isDefaultBranch, readBranch } from "./git.ts";
 import { loadSettings, type Settings, SettingsError } from "./settings.ts";
 
 export type Decision = { allow: true } | { allow: false; reason: string };
+
+const { TAD_APP } = process.env;
 
 /** How many files a reason names. */
 const NAMED_FILES = 10;
@@ -46,7 +49,7 @@ function findUnchecked(root: string, settings: Settings, changes: Change[]): str
     return (
       "the checks haven't passed on the files as they are now. Run `tad check` there, which " +
       "runs the repo's own checks. Once it passes, stage your changes and commit, without " +
-      "changing any file in between."
+      `changing any file in between.${TAD_APP === "codex" ? COMMIT_IN_ONE_COMMAND : ""}`
     );
   }
   const stale = changes.filter(({ isStale }) => isStale).map(({ name }) => name);

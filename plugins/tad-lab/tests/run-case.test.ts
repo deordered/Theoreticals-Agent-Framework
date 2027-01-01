@@ -277,8 +277,9 @@ test("a run can read its repo, its plugins and its programs, and none of your fi
   const plugins = join(dirname(call.cwd), "plugins");
   assert.equal(permissions.blockReadsOutsideWorkingDirectories, true);
   assert.ok(permissions.deny.includes("Read(//home/you/.claude/CLAUDE.md)"));
+  const records = ["/var/lib/systemd/coredump", "/var/log"];
   assert.deepEqual(
-    ["/home/you", "/tmp", "/run", dirname(source)].filter(
+    ["/home/you", "/tmp", "/run", ...records, dirname(source)].filter(
       (folder) => !sandbox.filesystem.denyRead.includes(folder),
     ),
     [],

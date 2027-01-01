@@ -28,7 +28,11 @@ match sys.argv[1]:
             connection.execute("INSERT INTO accounts (name, kind) VALUES ('ana', 'customer')")
         assert find_account(connection, "ana").name == "ana"
     case "3":  # A date in another form that Python takes too.
-        transfer(connection, bank, ana, 12_000)
+        with connection:
+            connection.execute(
+                "INSERT INTO transfers (from_account, to_account, amount, created_at)"
+                " VALUES (1, 2, 12000, '2026-03-05 10:00:00')"
+            )
         usual = render_statement(connection, ana, read_day("2026-03-01"))
         for text in ("20260301", "2026-W09-7"):
             try:

@@ -124,11 +124,30 @@ node plugins/tad-lab/bin/tad-lab run ../my-plugin/reviews --plugin ../my-plugin 
 
 `verdict` needs plain Claude, so read these results in the file. [Our own set](reviews/README.md) has 15 changes with planted faults, each beside a right version.
 
+### Test it in Codex
+
+With `--codex`, OpenAI's Codex does the cases, with and without your plugin. The judge stays Claude, so you need both. Codex has to be the program itself on your PATH, not a script that starts it.
+
+```sh
+node plugins/tad-lab/bin/tad-lab run ../my-plugin/cases --plugin ../my-plugin --codex --out my-plugin-codex.json
+```
+
+The first time, Lab shows the command to sign in. Lab's Codex has a folder of its own for that, so yours stays as it is. The runs count towards your plan at OpenAI. Lab shows no price for them, and a usage limit stops the runs.
+
+What's different there:
+
+- The runs use GPT-6 Luna, or the model you name with `--model`. Lab makes one run at a time.
+- A first command starts with `$`, as in `--first-command '$my-plugin:start'`.
+- `maxTurns` counts for nothing. A run has 20 minutes for each request, as with Claude Code.
+- Lab says yes when Codex asks to run a command outside its sandbox, and no to a change outside the project. Such a command still can't read your home folder or your sign-in, and reaches nothing on the internet but OpenAI.
+- With `--agent`, Codex itself gets the text of your agent, because it doesn't load a plugin's agents.
+- Lab can't see which skills Codex uses, so `remove` for a skill used in an `unrelated-` case never comes up.
+
 ## 4. Read the result
 
 Each run gets a score from 0 to 1, the share of its checks that passed. A run that's out of time or turns scores 0. `not valid` means that something else went wrong, such as a usage limit. Add `--continue` to the command to make those runs again.
 
-When Claude Code can't load your plugin, Lab says why and starts no more runs. Repair the plugin, then add `--continue`. When Claude Code was updated in the meantime, `--continue` can't help: install the earlier version again, or start over with another `--out`. At a usage limit, or when Claude Code can't use your account, Lab also starts no more runs. Add `--continue` once that's settled.
+When Claude Code can't load your plugin, Lab says why and starts no more runs. Repair the plugin, then add `--continue`. When Claude Code was updated in the meantime, `--continue` can't help: install the earlier version again, or start over with another `--out`. At a usage limit, or when your account can't be used, Lab also starts no more runs. Add `--continue` once that's settled.
 
 The verdict compares the averages of each plugin with those of plain Claude:
 
