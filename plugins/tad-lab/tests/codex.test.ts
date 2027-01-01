@@ -13,7 +13,7 @@ import {
 import { get, request } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import net from "node:net";
-import { delimiter, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import type { LabCase } from "../src/case.ts";
 import type { StreamEvent } from "../src/claude.ts";
@@ -477,23 +477,20 @@ test("a run isn't valid with another plugin than Lab's", async (context) => {
   assert.match(find(plain)?.reason ?? "", /wrong plugins were loaded: example@lab, not none/);
 });
 
-/** A program that isn't a script, first on PATH under Codex's name. */
-function installProgram(context: TestContext): void {
+/** A folder with a program called codex that isn't a script, so no test needs the real one. */
+function installProgram(context: TestContext): string {
   const folder = temporaryDirectory(context);
-  const { PATH } = process.env;
   copyFileSync("/bin/true", join(folder, "codex"));
-  setVariables(context, {
-    PATH: `${folder}${delimiter}${PATH}`,
-    XDG_DATA_HOME: temporaryDirectory(context),
-  });
+  setVariables(context, { XDG_DATA_HOME: temporaryDirectory(context) });
+  return folder;
 }
 
 test("says how to sign in, and leaves the settings for it", async (context) => {
-  installProgram(context);
+  const path = installProgram(context);
   const scope = join(temporaryDirectory(context), "scope");
   writeFileSync(scope, "1\n");
   await assert.rejects(
-    prepareCodex(temporaryDirectory(context), scope),
+    prepareCodex(temporaryDirectory(context), scope, path),
     ({ message }: Error) =>
       message.includes(`CODEX_HOME=${codexFolder()} `) && message.endsWith("/codex login"),
   );
@@ -501,16 +498,16 @@ test("says how to sign in, and leaves the settings for it", async (context) => {
 });
 
 test("doesn't empty a folder that isn't Lab's own", async (context) => {
-  installProgram(context);
+  const path = installProgram(context);
   const folder = temporaryDirectory(context);
   writeFileSync(join(folder, "scope"), "1\n");
   const yours = temporaryDirectory(context);
   mkdirSync(dirname(codexFolder()), { recursive: true });
   symlinkSync(yours, codexFolder());
-  await assert.rejects(prepareCodex(folder, join(folder, "scope")), /not a link/);
+  await assert.rejects(prepareCodex(folder, join(folder, "scope"), path), /not a link/);
   setVariables(context, { XDG_DATA_HOME: temporaryDirectory(context) });
   symlinkSync(yours, dirname(codexFolder()));
-  await assert.rejects(prepareCodex(folder, join(folder, "scope")), /not a link/);
+  await assert.rejects(prepareCodex(folder, join(folder, "scope"), path), /not a link/);
   for (const XDG_DATA_HOME of ["", "relative"]) {
     setVariables(context, { XDG_DATA_HOME, HOME: "/home/you" });
     assert.equal(codexFolder(), "/home/you/.local/share/tad-lab/codex");
@@ -518,20 +515,23 @@ test("doesn't empty a folder that isn't Lab's own", async (context) => {
 });
 
 test("only one Lab at a time runs Codex", async (context) => {
-  installProgram(context);
+  const path = installProgram(context);
   const folder = temporaryDirectory(context);
   writeFileSync(join(folder, "scope"), "1\n");
   mkdirSync(codexFolder(), { recursive: true });
   await claim(codexFolder(), "");
-  await assert.rejects(prepareCodex(folder, join(folder, "scope")), /another Lab is running Codex/);
+  await assert.rejects(
+    prepareCodex(folder, join(folder, "scope"), path),
+    /another Lab is running Codex/,
+  );
 });
 
 test("doesn't start where a command could read Codex's memory", async (context) => {
-  installProgram(context);
+  const path = installProgram(context);
   const folder = temporaryDirectory(context);
   writeFileSync(join(folder, "scope"), "0\n");
   for (const scope of ["scope", "missing"]) {
-    await assert.rejects(prepareCodex(folder, join(folder, scope)), /ptrace_scope=1/);
+    await assert.rejects(prepareCodex(folder, join(folder, scope), path), /ptrace_scope=1/);
   }
 });
 

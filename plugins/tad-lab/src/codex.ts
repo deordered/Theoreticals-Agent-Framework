@@ -46,8 +46,12 @@ const LOGIN = "auth.json";
 const PTRACE_SCOPE = "/proc/sys/kernel/yama/ptrace_scope";
 
 /** Finds what is missing before anything runs. `folder` is for the socket. */
-export async function prepareCodex(folder: string, ptraceScope = PTRACE_SCOPE): Promise<Codex> {
-  const command = findCodex();
+export async function prepareCodex(
+  folder: string,
+  ptraceScope = PTRACE_SCOPE,
+  path = OWN_PATH,
+): Promise<Codex> {
+  const command = findCodex(path);
   if (!existsSync(ptraceScope) || Number(readFileSync(ptraceScope, "utf8")) < 1) {
     throw new Error(
       "a command of the model could read the login from Codex's memory here. Lab needs a Linux kernel with Yama, set with: sudo sysctl kernel.yama.ptrace_scope=1",
@@ -80,8 +84,9 @@ export function describeSignIn(command: string): string {
 }
 
 /** The program itself. Scripts of the same name start it with settings of their own. */
-function findCodex(): string {
-  const file = OWN_PATH.split(delimiter)
+function findCodex(searched: string): string {
+  const file = searched
+    .split(delimiter)
     .map((folder) => join(folder, "codex"))
     .find((path) => existsSync(path) && isProgram(path));
   if (file === undefined) {
