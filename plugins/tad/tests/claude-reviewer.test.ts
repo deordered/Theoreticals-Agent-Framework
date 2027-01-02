@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { ASK_FOR_CLAUDE, describeAfterClaude, describeNext } from "../apps/codex/advice.ts";
 import {
   describeChange,
   findClaude,
@@ -9,7 +10,6 @@ import {
   readInstructions,
   reviewWithClaude,
 } from "../src/claude-reviewer.ts";
-import { ASK_FOR_CLAUDE, describeAfterClaude, describeNext } from "../src/codex-advice.ts";
 import { PROGRAM } from "./run-tad.ts";
 import { PLUGIN } from "./session.ts";
 import {

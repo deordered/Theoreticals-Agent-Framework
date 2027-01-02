@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   appendFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -42,7 +43,7 @@ function createShop(context: TestContext, files: Files = {}): string {
 /** A copy of what the plugin needs for its hooks, in a folder with an awkward name. */
 function copyPlugin(context: TestContext): string {
   const plugin = join(temporaryFolder(context), `Zoë's "own" $plugin`);
-  for (const part of ["hooks", "src", "package.json"]) {
+  for (const part of ["apps", "hooks", "src", "package.json"]) {
     cpSync(join(PLUGIN, part), join(plugin, part), { recursive: true });
   }
   return plugin;
@@ -75,6 +76,23 @@ const ways = [
     prepare: (context: TestContext) => withGitVersion(context, "2.53.0 (Apple Git-160)"),
   },
 ];
+
+// Antigravity installs Claude Code's plugins too, but leaves out a hook's `args`. What was left of ours
+// was `sh`, which ran what it got as input: parts of a command that nobody had approved yet.
+test("an app that knows only a hook's command runs nothing of its input", (context) => {
+  const folder = temporaryFolder(context);
+  const { hooks } = JSON.parse(readFileSync(join(PLUGIN, "hooks/hooks.json"), "utf8"));
+  const groups: { hooks: object[] }[] = Object.values(hooks).flat() as { hooks: object[] }[];
+  const handlers = groups.flatMap((group) => group.hooks);
+  assert.equal(handlers.length, 2);
+  for (const handler of handlers) {
+    const { command } = handler as { command: string };
+    const input = '{"toolCall":{"args":{"CommandLine":"echo $(touch ran)"}}}\ntouch ran\n';
+    run("sh", ["-c", command], folder, { environment: ENVIRONMENT, input });
+    assert.equal(existsSync(join(folder, "ran")), false, command);
+    assert.deepEqual(Object.keys(handler).sort(), ["command", "type"]);
+  }
+});
 
 for (const { way, prepare } of ways) {
   test(`${way}: asks before a commit, also with --no-verify`, (context) => {

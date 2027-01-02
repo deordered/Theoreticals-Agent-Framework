@@ -5,7 +5,7 @@ import { type Cleaner, ENVIRONMENT, type Result, run, temporaryFolder } from "./
 export const PLUGIN = join(import.meta.dirname, "..");
 export const SESSION = "5e20ff6a";
 
-type HookGroup = { matcher: string; hooks: { command: string; args: string[] }[] };
+type HookGroup = { matcher: string; hooks: { command: string }[] };
 type Options = { plugin?: string; hookEnvironment?: NodeJS.ProcessEnv };
 
 /**
@@ -27,16 +27,15 @@ export function createSession(context: Cleaner, options: Options = {}) {
     const environment = {
       ...hookEnvironment,
       CLAUDE_CODE_SESSION_ID: id,
+      CLAUDE_PLUGIN_ROOT: plugin,
       CLAUDE_PLUGIN_DATA: join(folder, "data"),
       ...(event === "SessionStart" ? { CLAUDE_ENV_FILE: variables } : {}),
     };
     return handlers
       .flatMap((group) => group.hooks)
-      .map(({ command, args }) => {
-        // biome-ignore lint/suspicious/noTemplateCurlyInString: Claude Code fills it in
-        const filledIn = args.map((text) => text.replace("${CLAUDE_PLUGIN_ROOT}", plugin));
+      .map(({ command }) => {
         const text = JSON.stringify({ session_id: id, cwd, hook_event_name: event, ...input });
-        return run(command, filledIn, cwd, { environment, input: text });
+        return run("sh", ["-c", command], cwd, { environment, input: text });
       });
   }
 

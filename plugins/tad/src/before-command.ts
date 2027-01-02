@@ -10,6 +10,7 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { HOOKED_APP as app } from "../apps/find-app.ts";
 import { findRoot } from "./git.ts";
 import { hasSettings } from "./settings.ts";
 
@@ -41,7 +42,7 @@ function prepareVariables(data: string, session: string): string {
     stdio: ["ignore", "pipe", "pipe"],
   });
   if (status !== 0) throw new Error(`start-session.sh failed: ${stderr}`);
-  appendFileSync(own, `export TAD_APP=codex PATH=${quote(join(PLUGIN, "bin"))}:"$PATH"\n`);
+  appendFileSync(own, `export TAD_APP=${app.name} PATH=${quote(join(PLUGIN, "bin"))}:"$PATH"\n`);
   try {
     linkSync(own, file);
   } catch (error) {
@@ -70,15 +71,15 @@ function readInput(text: string): Input {
   const { session_id: session, tool_input: input, cwd } = JSON.parse(text);
   // The command can run in another folder than this hook.
   if (typeof cwd === "string") process.chdir(cwd);
-  if (!/^[\w-]+$/.test(session)) throw new Error("Codex gave no session id");
-  if (typeof input?.command !== "string") throw new Error("Codex gave no command");
+  if (!/^[\w-]+$/.test(session)) throw new Error(`${app.title} gave no session id`);
+  if (typeof input?.command !== "string") throw new Error(`${app.title} gave no command`);
   return { session, input, command: input.command };
 }
 
 try {
   const { session, input, command } = readInput(readFileSync(0, "utf8"));
   const { PLUGIN_DATA } = process.env;
-  if (!PLUGIN_DATA) throw new Error("Codex gave no folder for data");
+  if (!PLUGIN_DATA) throw new Error(`${app.title} gave no folder for data`);
   const variables = prepareVariables(PLUGIN_DATA, session);
   // On a line of its own: with `&&`, a command that ends in `&` would take the variables along into
   // the background. With `export` instead of a file, Codex would skip your own command rules.

@@ -72,6 +72,7 @@ For one repo only, use its `.claude/settings.local.json`, and keep that file out
 | `claude -p`, where no dialog can open | Yes. TAD asks in plain text and waits for your next message |
 | Claude Code's desktop app, web app and editor extensions | Not yet |
 | Codex in a terminal | Yes, version 0.180.0, with GPT-6 Luna. [What differs](#in-codex). Is an older TAD in your Codex? [Update or remove it](SECURITY.md#tad-in-codex) |
+| Google's Antigravity CLI | Yes, version 1.6.7, and it doesn't work there. Don't install it: no commit is guarded. [Is it there already?](SECURITY.md#tad-in-antigravity) |
 
 TAD is made for Linux, macOS and WSL2. On macOS, its tests pass, but we haven't used it there yet.
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { findApp } from "../apps/find-app.ts";
 import { main } from "../src/cli.ts";
 import { describeReport } from "../src/report.ts";
 import { PLUGIN } from "./session.ts";
@@ -96,7 +97,7 @@ test("in Codex, names Codex's files and none of Claude Code's tools", (context) 
     .replace("look in CLAUDE.md", "look in AGENTS.md")
     .replace("~/.claude/CLAUDE.md", "~/.codex/AGENTS.md")
     .replace(", else `ListAgents` and `SendMessage`. One of them, never both.", ".");
-  assert.equal(describeReport(repo, TOPIC, DATE, true), expected);
+  assert.equal(describeReport(repo, TOPIC, DATE, findApp("codex")), expected);
 });
 
 test("in a folder of the repo, suggests a file at its top", (context) => {

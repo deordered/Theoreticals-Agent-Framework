@@ -11,6 +11,15 @@
 
 # Changes
 
+## 0.3.1, 2 January 2027
+
+**A security repair for Claude Code before 2.1.139, and for Google's Antigravity CLI.** With any TAD up to 0.3.0 installed there, parts of a command that the model wrote, such as `$(…)`, ran before you were asked, also when you then refused. This version runs nothing of the command.
+
+- **Check your version with `claude --version`.** If it's older than 2.1.139, [update Claude Code, then TAD](SECURITY.md#an-older-claude-code). TAD's commit guard never worked there, so check what was committed. In 2.1.358, the version we ask for, we couldn't cause the problem.
+- **If you installed TAD in Antigravity,** remove it: `agy plugin uninstall tad`. TAD isn't made for it yet, and its commit guard doesn't work there, in this version either.
+- **Otherwise, TAD works as in 0.3.0.** Codex had this problem with TAD 0.1.0 to 0.1.4, and [0.1.5 repaired it there](SECURITY.md#tad-in-codex). In Codex, trust TAD's hook again after the update. Until you do, your commits there aren't guarded.
+- For contributors: `npm run rules` now writes Codex's rules from Claude Code's.
+
 ## 0.3.0, 2 January 2027
 
 **Every row of the table now names its owner.** Before, in our own sessions, the last column often said "Me" or had only a dash. Now it says You, Claude, the helper with its model, or another session by its name, for finished work too. The tasks in Claude Code's task list get owners too, and name the reviewer while a review runs.
@@ -68,7 +77,7 @@ In TAD Lab:
 
 ## 0.1.5, 31 December 2026
 
-**Security:** if TAD is in your Codex, update or remove it there before you use Codex again. TAD is made for Claude Code, but Codex can install it too, also when it imports your Claude Code setup. If you then trusted its hooks, Codex ran them wrongly: parts of a command that the model wrote could run outside the sandbox, before you were asked. Now Codex loads none of TAD's hooks. Updating TAD in Claude Code doesn't update it in Codex. [What to do](SECURITY.md#tad-in-codex). In Claude Code nothing was wrong, and nothing changes.
+**Security:** if TAD is in your Codex, update or remove it there before you use Codex again. TAD is made for Claude Code, but Codex can install it too, also when it imports your Claude Code setup. If you then trusted its hooks, Codex ran them wrongly: parts of a command that the model wrote could run outside the sandbox, before you were asked. Now Codex loads none of TAD's hooks. Updating TAD in Claude Code doesn't update it in Codex. [What to do](SECURITY.md#tad-in-codex). In Claude Code, nothing changes. (Added on 2 January 2027: we wrote here that nothing was wrong in Claude Code. Before its version 2.1.139, it had the same problem. See 0.3.1.)
 
 ## 0.1.4, 31 December 2026
 

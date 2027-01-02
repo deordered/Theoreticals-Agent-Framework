@@ -14,7 +14,6 @@ import {
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 import { type TestContext, test } from "node:test";
-import { OTHER_WORDS } from "./codex-words.ts";
 import { PLUGIN, SESSION } from "./session.ts";
 import {
   createRepo,
@@ -73,7 +72,7 @@ function createShop(context: TestContext): string {
   return repo;
 }
 
-// Codex ignores `args` in Claude Code's hooks.json, so `sh` would run what it gets as input: the
+// Codex ignores a hook's `args`. With only `sh` left, it would run what it gets as input: the
 // commands that a model wrote, outside the sandbox.
 test("Codex loads hooks of its own, whose whole command is in one text", () => {
   assert.equal(manifest.hooks, "./codex/hooks.json");
@@ -204,15 +203,6 @@ function readRules(file: string): string {
 }
 
 const codexRules = readRules("codex/skills/start-work/SKILL.md");
-
-test("Codex's rules are Claude Code's, word for word, but for the listed words", () => {
-  let expected = readRules("skills/start-work/SKILL.md");
-  for (const [claude, codex] of OTHER_WORDS) {
-    assert.equal(expected.split(claude).length, 2, `once in Claude Code's rules: ${claude}`);
-    expected = expected.replace(claude, () => codex);
-  }
-  assert.equal(codexRules, expected);
-});
 
 test("Codex's rules name none of Claude Code's tools", () => {
   assert.doesNotMatch(codexRules, /AskUserQuestion|TaskCreate|subagent_type|CLAUDE|Sonnet|Opus/);

@@ -1,25 +1,15 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { OtherApp } from "../apps/app.ts";
+import { findApp } from "../apps/find-app.ts";
 import { type CheckResult, runChecks, UnrecordedPass } from "./checks.ts";
 import { findClaude, readInstructions, reviewWithClaude } from "./claude-reviewer.ts";
-import {
-  AFTER_REVIEW,
-  BEFORE_CHECKS,
-  BEFORE_COMMIT,
-  CLAUDE_FAILED,
-  CLAUDE_IS_HERE,
-  describeAfterClaude,
-  describeHalfDone,
-  describeNext,
-  describeRules,
-  IN_SANDBOX,
-  PASSED_IN_SANDBOX,
-} from "./codex-advice.ts";
 import { canRecord, findRoot, isNeverWanted } from "./git.ts";
 import { describeReport } from "./report.ts";
 import { runCommand } from "./run-command.ts";
 import { loadSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
+import { describeHalfDone } from "./unfinished.ts";
 
 const USAGE = `Usage: tad check [--all]
        tad fails <command>
@@ -46,7 +36,7 @@ const NAMED_FILES = 20;
 const NEVER_FINISHED = 126;
 
 const { TAD_APP } = process.env;
-const isInCodex = TAD_APP === "codex";
+const app = findApp(TAD_APP);
 
 /** Runs the command and returns its exit code. */
 export function main([name, ...args]: string[]): number {
@@ -59,7 +49,7 @@ export function main([name, ...args]: string[]): number {
     if (name === "fails" && program !== undefined) return fails(program, programArgs);
     if (name === "look" && program === undefined) return look();
     if (name === "report") {
-      const text = describeReport(process.cwd(), args.join(" "), new Date(), isInCodex);
+      const text = describeReport(process.cwd(), args.join(" "), new Date(), app);
       if (text !== null) {
         console.log(text);
         return 0;
@@ -85,10 +75,11 @@ function look(): number {
   if (/: [1-9]\d* ticked, [1-9]\d* open$/m.test(stdout)) {
     console.log(describeHalfDone(root ?? "."));
   }
-  if (isInCodex) console.log(BEFORE_COMMIT);
-  if (isInSandbox(root)) console.log(BEFORE_CHECKS);
-  if (hasClaude()) console.log(CLAUDE_IS_HERE);
-  console.log(describeRules(join(PLUGIN, "codex/skills/start-work/SKILL.md")));
+  if (app.other) console.log(app.other.beforeCommit);
+  const boxed = findBoxed(root);
+  if (boxed) console.log(boxed.sandbox.beforeChecks);
+  if (app.other && hasClaude()) console.log(app.other.claudeIsHere);
+  console.log(app.describeRules(join(PLUGIN, app.rules)));
   return status ?? 1;
 }
 
@@ -96,7 +87,7 @@ function look(): number {
 function reviewer(): number {
   const [, , text = ""] = readFileSync(REVIEWER, "utf8").split(/^---\n/m);
   console.log(text.trim());
-  console.log(AFTER_REVIEW);
+  console.log(app.afterReview);
   return 0;
 }
 
@@ -105,11 +96,8 @@ function claude(from: string | undefined): number {
   try {
     const root = findRoot(process.cwd());
     if (root === null) throw new Error("this folder isn't in a git repo");
-    if (isInSandbox(root)) {
-      throw new Error(
-        'this ran in Codex\'s sandbox, without a way to Anthropic. Use `sandbox_permissions: "require_escalated"`',
-      );
-    }
+    const boxed = findBoxed(root);
+    if (boxed) throw new Error(boxed.sandbox.noClaude);
     const found = findClaude(root);
     if (found === null) throw new Error("Claude Code isn't on your PATH");
     const brief = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
@@ -124,17 +112,18 @@ If older commits belong to it too, they weren't reviewed: tad reviewer claude <c
     if (hidden.length > 0) {
       console.log(`Not reviewed, because they may hold secrets:\n${listNames(hidden)}`);
     }
-    console.log(describeAfterClaude(root));
+    console.log(app.describeAfterClaude(root));
     return 0;
   } catch (error) {
     const problem = error instanceof Error ? error.message : error;
-    throw new Error(`Claude reviewed nothing: ${problem}\n\n${CLAUDE_FAILED}`);
+    throw new Error(`Claude reviewed nothing: ${problem}\n\n${app.claudeFailed}`);
   }
 }
 
 function fails(program: string, args: string[]): number {
   // GPT often puts the whole command in quotes.
-  const isText = isInCodex && args.length === 0 && /\s/.test(program) && !existsSync(program);
+  const isText =
+    app.other?.quotesCommands && args.length === 0 && /\s/.test(program) && !existsSync(program);
   const [file, fileArgs] = isText ? ["sh", ["-c", program]] : [program, args];
   const { status, problem, output } = runCommand(file, fileArgs, process.cwd());
   console.log(output);
@@ -156,7 +145,7 @@ function check(folder: string, runsAll: boolean): number {
   const root = findRoot(folder);
   if (root === null) throw new Error(`${folder} isn't in a git repo`);
   const settings = loadSettings(root);
-  if (settings === null && !isInCodex && isNeverWanted(root)) {
+  if (settings === null && app.other === null && isNeverWanted(root)) {
     throw new Error(`there is no ${SETTINGS_FILE} in ${root}, and the user never wants one there.
 Don't offer it. Run the repo's own checks instead.`);
   }
@@ -173,12 +162,13 @@ with the commands that have to pass before a commit, such as:
     console.log(
       "\nAll checks passed on these files. The guard lets them be committed; it knows nothing of reviews.",
     );
-    if (isInCodex) console.log(describeNext(root, hasClaude()));
+    if (app.other) console.log(app.other.describeNext(root, hasClaude()));
     return 0;
   }
   if (failedCheck !== null) {
     console.log("\nNothing can be committed yet. Repair this, then run `tad check` again.");
-    if (isInSandbox(root)) console.log(IN_SANDBOX);
+    const boxed = findBoxed(root);
+    if (boxed) console.log(boxed.sandbox.failed);
     return 1;
   }
   console.log(`
@@ -191,25 +181,30 @@ If a check writes these files every time, let git ignore them or take that check
   return 1;
 }
 
-/** Null when all passed in Codex's sandbox, where nothing can be recorded. */
+/** Null when all passed in the app's sandbox, where nothing can be recorded. */
 function tryChecks(root: string, settings: Settings, runsAll: boolean): CheckResult | null {
   try {
     return runChecks(root, settings, console.log, runsAll);
   } catch (error) {
-    if (!(error instanceof UnrecordedPass && isInSandbox(root))) throw error;
-    console.log(PASSED_IN_SANDBOX);
-    console.log(describeNext(root, hasClaude()));
+    const boxed = error instanceof UnrecordedPass ? findBoxed(root) : null;
+    if (!boxed) throw error;
+    console.log(boxed.sandbox.passed);
+    console.log(boxed.describeNext(root, hasClaude()));
     return null;
   }
 }
 
-/** Codex names its sandbox in a variable, but to approved commands outside it too. */
-function isInSandbox(root: string | null): boolean {
-  return isInCodex && root !== null && !canRecord(root);
+/**
+ * The other app, when its sandbox runs this. Only a write tells: Codex names its sandbox in a
+ * variable, but to approved commands outside it too.
+ */
+function findBoxed(root: string | null): OtherApp["other"] | null {
+  return root !== null && app.other && !canRecord(root) ? app.other : null;
 }
 
+/** Only the other apps have Claude as a reviewer to offer. */
 function hasClaude(): boolean {
-  return isInCodex && findClaude(findRoot(process.cwd()) ?? process.cwd()) !== null;
+  return app.other !== null && findClaude(findRoot(process.cwd()) ?? process.cwd()) !== null;
 }
 
 function listNames(names: string[]): string {

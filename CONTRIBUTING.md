@@ -45,6 +45,7 @@ To try your copy in Claude Code, start it with `claude --plugin-dir plugins/tad`
 | Packages | None at run time |
 | Tests | Written first and seen failing. One behaviour each. Real git in temporary folders |
 | The skill | `SKILL.md` stays under 1,300 words |
+| Codex's rules | Change Claude Code's, or the other words in `plugins/tad/apps/codex/words.ts`. Then `npm run rules` writes them |
 | Repos without `.claude/tad.json` | The guard does nothing there |
 | Claims | Only what Lab has measured |
 | Text | Plain words. No personal names, home paths or secrets |
