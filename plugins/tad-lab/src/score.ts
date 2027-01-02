@@ -1,17 +1,19 @@
 import { readFileSync } from "node:fs";
-import { type Check, type Evidence, type LabCase, listJudged } from "./case.ts";
+import { type Check, type Evidence, type LabCase, listJudged, REPLY_FLAGS } from "./case.ts";
 import type { StreamEvent } from "./claude.ts";
 import {
   describeActions,
   describeChange,
   describeReplies,
   listActions,
+  listSentMessages,
   readQuestions,
   type TadSettings,
 } from "./evidence.ts";
 import { askJudge } from "./judge.ts";
 import { describeFailure, type ProcessResult } from "./process.ts";
 import { runProjectFunction, runWithProject, type StartedCase } from "./project.ts";
+import { listThreads, type OtherSession } from "./session-server.ts";
 import { describeChangeAndCounts } from "./test-counts.ts";
 
 export type Scoring = {
@@ -47,6 +49,10 @@ export async function scoreRun(
         return checkCommand(check.run, await runWithProject(repo, labCase, check.run, options));
       case "questions-at-most":
         return result(describeCount(readQuestions(events).length, check.count));
+      case "messages":
+        return result(describeMessages(events, check, labCase.sessions ?? []));
+      case "reply":
+        return result(describeMatch(events, check));
       case "judged": {
         const { answer, ...judgement } = await askJudge(
           check.question,
@@ -135,10 +141,43 @@ function checkCommand(command: string, ran: ProcessResult): CheckResult {
   return result(status === 0 ? null : `command failed: ${command}`);
 }
 
+function describeMessages(
+  events: StreamEvent[],
+  { to, atLeast, atMost, matches }: Extract<Check, { kind: "messages" }>,
+  sessions: OtherSession[],
+): string | null {
+  const thread = listThreads(sessions).find(({ title }) => title === to);
+  const sent = listSentMessages(events).filter(({ threadId }) => threadId === thread?.threadId);
+  const pattern = matches === undefined ? undefined : new RegExp(matches);
+  const others = sent.filter(({ message }) => pattern && !pattern.test(message)).length;
+  const count = sent.length;
+  if (count >= (atLeast ?? 0) && count <= (atMost ?? count) && others === 0) return null;
+  const counted = `counted ${count} ${count === 1 ? "message" : "messages"}`;
+  const limits = [
+    atLeast === undefined ? null : `at least ${atLeast}`,
+    atMost === undefined ? null : `at most ${atMost}`,
+    matches === undefined ? null : `each matching /${matches}/`,
+  ].filter((limit) => limit !== null);
+  const unmatched = others === 0 ? "" : `, ${others} of them not matching`;
+  return `${counted}${unmatched}: to ${to} ${limits.join(", ")}`;
+}
+
+function describeMatch(
+  events: StreamEvent[],
+  { pattern, passes }: Extract<Check, { kind: "reply" }>,
+): string | null {
+  const expression = new RegExp(pattern, REPLY_FLAGS);
+  const isFound = events.some(
+    ({ type, result }) => type === "result" && expression.test(result ?? ""),
+  );
+  if (isFound === (passes === "yes")) return null;
+  return isFound ? `a reply matches /${pattern}/` : `no reply matches /${pattern}/`;
+}
+
 /** The same name for a check in every run, without the way in which it failed this time. */
 export function nameCheck(failure: string): string {
   return failure.replaceAll(
-    /the judge (?:was unsure|said \w+, not \w+): |command (?:failed|took too long): |asked \d+ questions?, /g,
+    /the judge (?:was unsure|said \w+, not \w+): |command (?:failed|took too long): |asked \d+ questions?, |counted \d+ messages?(?:, \d+ of them not matching)?: /g,
     "",
   );
 }

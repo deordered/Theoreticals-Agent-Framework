@@ -3,9 +3,18 @@ import { join } from "node:path";
 
 export const SETTINGS_FILE = ".claude/tad.json";
 
+export type Check = {
+  /** The command. */
+  run: string;
+  /** Patterns for all that it reads, each with a file. While those stay as it passed them, it's skipped. */
+  files?: string[];
+  /** How long it may take before it's stopped. */
+  minutes?: number;
+};
+
 export type Settings = {
-  /** Commands that must pass, in order. */
-  checks: string[];
+  /** What must pass, in order. */
+  checks: Check[];
   /** Patterns for files that need no checks. */
   documents: string[];
   /** Whether Claude may commit on the default branch. */
@@ -34,7 +43,7 @@ export function hasSettings(root: string): boolean {
 export function loadSettings(root: string): Settings | null {
   if (!hasSettings(root)) return null;
   const content = readJson(join(root, SETTINGS_FILE));
-  if (typeof content !== "object" || content === null || Array.isArray(content)) {
+  if (!isObject(content)) {
     throw new SettingsError(WHOLE_FILE, 'must be an object, such as {"checks": ["npm test"]}');
   }
   const {
@@ -42,7 +51,7 @@ export function loadSettings(root: string): Settings | null {
     documents = ["**/*.md", "docs/**"],
     allowDefaultBranch = false,
     ...others
-  } = content as Record<string, unknown>;
+  } = content;
   const [unknown] = Object.keys(others);
   if (unknown !== undefined) {
     throw new SettingsError(
@@ -53,15 +62,12 @@ export function loadSettings(root: string): Settings | null {
   if (!Array.isArray(checks) || checks.length === 0) {
     throw new SettingsError("checks", 'must be a list of commands, such as ["npm test"]');
   }
-  if (!Array.isArray(documents)) {
-    throw new SettingsError("documents", 'must be a list of patterns, such as ["docs/**"]');
-  }
   if (typeof allowDefaultBranch !== "boolean") {
     throw new SettingsError("allowDefaultBranch", "must be true or false");
   }
   return {
-    checks: checks.map((check, index) => readText(`checks[${index}]`, check)),
-    documents: documents.map((pattern, index) => readPattern(`documents[${index}]`, pattern)),
+    checks: checks.map((check, index) => readCheck(`checks[${index}]`, check)),
+    documents: readPatterns("documents", documents),
     allowDefaultBranch,
   };
 }
@@ -80,6 +86,52 @@ function readJson(file: string): unknown {
     // Node's own message shows part of the file, which can be a link to one with secrets.
     throw new SettingsError(WHOLE_FILE, "isn't valid JSON");
   }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A check is a command, or an object with the command and what else it needs. */
+function readCheck(field: string, value: unknown): Check {
+  if (typeof value === "string") return { run: readText(field, value) };
+  if (!isObject(value)) {
+    throw new SettingsError(field, 'must be a command, or an object such as {"run": "npm test"}');
+  }
+  const { run, files, minutes, ...others } = value;
+  const [unknown] = Object.keys(others);
+  if (unknown !== undefined) {
+    throw new SettingsError(
+      `${field}.${unknown}`,
+      "isn't a field of a check. They are run, files and minutes",
+    );
+  }
+  return {
+    run: readText(`${field}.run`, run),
+    ...(files !== undefined && { files: readFiles(`${field}.files`, files) }),
+    ...(minutes !== undefined && { minutes: readMinutes(`${field}.minutes`, minutes) }),
+  };
+}
+
+/** An empty list would match no file, so the check could never be skipped. */
+function readFiles(field: string, value: unknown): string[] {
+  const patterns = readPatterns(field, value);
+  if (patterns.length === 0) throw new SettingsError(field, "must name at least one pattern");
+  return patterns;
+}
+
+function readMinutes(field: string, value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    throw new SettingsError(field, "must be a number above 0");
+  }
+  return value;
+}
+
+function readPatterns(field: string, value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new SettingsError(field, 'must be a list of patterns, such as ["docs/**"]');
+  }
+  return value.map((pattern, index) => readPattern(`${field}[${index}]`, pattern));
 }
 
 function readText(field: string, value: unknown): string {

@@ -26,7 +26,7 @@ enter_new_repo() {
 
 # Commits every file in the current folder as the first commit on main. The case's prepare.sh may
 # change them first, and stops at the first command that fails. It has to come out the same every
-# time, so use fixed dates. Lab starts no run when building the repo takes longer than 10 seconds.
+# time, so use fixed dates. Lab starts no run when building the repo takes longer than 30 seconds.
 commit_new_repo() {
   if [ -n "$CASE_DIRECTORY" ] && [ -e "$CASE_DIRECTORY/prepare.sh" ] &&
     ! sh -e "$CASE_DIRECTORY/prepare.sh"; then

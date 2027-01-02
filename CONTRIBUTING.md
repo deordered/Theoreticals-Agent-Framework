@@ -44,7 +44,7 @@ To try your copy in Claude Code, start it with `claude --plugin-dir plugins/tad`
 | Code | TypeScript that Node runs as it is, without a build. Plain `sh` that also runs on macOS |
 | Packages | None at run time |
 | Tests | Written first and seen failing. One behaviour each. Real git in temporary folders |
-| The skill | `SKILL.md` stays under 1,000 words |
+| The skill | `SKILL.md` stays under 1,300 words |
 | Repos without `.claude/tad.json` | The guard does nothing there |
 | Claims | Only what Lab has measured |
 | Text | Plain words. No personal names, home paths or secrets |

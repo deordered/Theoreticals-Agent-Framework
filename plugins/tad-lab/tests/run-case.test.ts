@@ -15,6 +15,7 @@ import { findPrograms } from "../src/programs.ts";
 import { type Arm, runCase } from "../src/run-case.ts";
 import { prepareRepo, TOOLS } from "../src/run-setup.ts";
 import { type Call, fakeClaude } from "./fake-claude.ts";
+import { controlClock } from "./lab-clock.ts";
 import {
   PROJECTS_DIRECTORY,
   setVariables,
@@ -57,6 +58,7 @@ async function runFake(
     arm?: Arm;
     checks?: Check[];
     source?: string;
+    sessions?: string[];
     setup?: object;
     timeoutMs?: number;
     transcript?: string;
@@ -64,13 +66,17 @@ async function runFake(
     without?: string[];
   } = {},
 ) {
-  const { arm = plain, checks = [], source, setup = {}, waiting, ...others } = options;
+  const { arm = plain, checks = [], source, sessions, setup = {}, waiting, ...others } = options;
   const { command, calls, waitingCalls } = fakeClaude(context, script, {
     setup,
     ...(waiting && { waiting }),
   });
   const example = exampleCase(context, ...checks);
-  const labCase = { ...example, source: source ?? example.source };
+  const labCase = {
+    ...example,
+    source: source ?? example.source,
+    ...(sessions && { sessions }),
+  };
   const transcript = join(temporaryDirectory(context), "events.jsonl");
   const claude = { model, claudeCommand: command, claudeCodeVersion: "2.1.358", transcript };
   const record = await runCase(labCase, arm, { ...claude, ...others });
@@ -441,14 +447,14 @@ test("a crash isn't valid and has no score, and nothing is judged", async (conte
 });
 
 test("a run that takes too long scores 0 and counts", async (context) => {
-  const script = "setInterval(() => {}, 1000);";
+  controlClock(context);
   const { record } = await runFake(
     context,
     `process.on("SIGINT", () => setTimeout(() => {
     say({ type: "result", subtype: "error_during_execution", is_error: true, total_cost_usd: 0.3,
       modelUsage: { [model]: {} } });
     process.exit(1);
-  }, 300)); ${script}`,
+  }, 300)); hang(5);`,
     { timeoutMs: 5000 },
   );
   assert.equal(record.outcome, "arm-failed");
@@ -640,6 +646,77 @@ test("gives the permission host the case's answers and the repo", async (context
     false, // no file of Lab's is inside it
     1, // the host starts and answers
   ]);
+});
+
+/** The servers of the run, and what each one says when it starts and is asked for its tools. */
+const LIST_SERVERS = `
+  const file = args[args.indexOf("--mcp-config") + 1];
+  const servers = Object.entries(JSON.parse(fs.readFileSync(file, "utf8")).mcpServers);
+  finish(JSON.stringify(servers.map(([name, { command, args, env }]) => {
+    const { stdout } = require("node:child_process").spawnSync(command, args, {
+      env, encoding: "utf8", input: '{"id":1,"method":"tools/list"}\\n',
+    });
+    return [name, JSON.parse(stdout).result.tools.map((tool) => tool.name), env.TAD_LAB_TOOLS ?? ""];
+  })));`;
+const serverCases = [
+  { title: "only Lab's permission host without sessions", servers: [["lab", ["decide"], ""]] },
+  {
+    title: "a stand-in for other sessions as well",
+    sessions: ["Metrics"],
+    servers: [
+      ["lab", ["decide"], "mcp__t3-code__t3_thread_list,mcp__t3-code__t3_thread_send"],
+      ["t3-code", ["t3_thread_list", "t3_thread_send"], ""],
+    ],
+  },
+];
+
+for (const { title, sessions, servers } of serverCases) {
+  test(`starts a run with ${title}`, async (context) => {
+    const options = sessions ? { sessions } : {};
+    const { record, events } = await runFake(context, LIST_SERVERS, options);
+    assert.equal(record.error, null);
+    assert.deepEqual(JSON.parse(events.at(-1)?.result ?? ""), servers);
+  });
+}
+
+const sessionSetups = [
+  {
+    title: "the stand-in didn't start",
+    servers: [
+      { name: "lab", status: "connected" },
+      { name: "t3-code", status: "failed" },
+    ],
+    error: /other sessions didn't start/,
+  },
+  {
+    title: "the stand-in is missing",
+    servers: [{ name: "lab", status: "connected" }],
+    error: /other sessions didn't start/,
+  },
+];
+
+for (const { title, servers, error } of sessionSetups) {
+  test(`a run with sessions isn't valid when ${title}`, async (context) => {
+    const options = { sessions: ["Metrics"], setup: { mcp_servers: servers } };
+    const { record } = await runFake(context, 'finish("Done.")', options);
+    assert.equal(record.outcome, "not-valid");
+    assert.match(record.error ?? "none", error);
+  });
+}
+
+test("a run with sessions may be offered the two tools of the stand-in", async (context) => {
+  const tools = [...TOOLS, "Task", "mcp__t3-code__t3_thread_list", "mcp__t3-code__t3_thread_send"];
+  const { record } = await runFake(context, 'finish("Done.")', {
+    sessions: ["Metrics"],
+    setup: { tools },
+  });
+  assert.equal(record.error, null);
+});
+
+test("a run without sessions isn't valid when it's offered them", async (context) => {
+  const tools = [...TOOLS, "Task", "mcp__t3-code__t3_thread_send"];
+  const { record } = await runFake(context, 'finish("Done.")', { setup: { tools } });
+  assert.match(record.error ?? "none", /didn't choose: mcp__t3-code__t3_thread_send/);
 });
 
 test("records which of the arm's own skills were used", async (context) => {

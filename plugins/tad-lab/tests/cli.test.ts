@@ -121,7 +121,7 @@ for (const { first, second } of similarNames) {
   });
 }
 
-/** A Lab in the middle of its first run, which lasts until the file `finish` is there, or 10 s. */
+/** A Lab in the middle of its first run, which lasts until the file `finish` is there, or 60 s. */
 async function startSlowSuite(context: TestContext) {
   const folder = temporaryDirectory(context);
   const [started, finish] = [join(folder, "started"), join(folder, "finish")];
@@ -130,7 +130,7 @@ async function startSlowSuite(context: TestContext) {
     `fs.writeFileSync(${JSON.stringify(started)}, "");
     const start = Date.now();
     const timer = setInterval(() => {
-      if (!fs.existsSync(${JSON.stringify(finish)}) && Date.now() - start < 10_000) return;
+      if (!fs.existsSync(${JSON.stringify(finish)}) && Date.now() - start < 60_000) return;
       clearInterval(timer);
       finish("Done.");
     }, 20);`,
@@ -239,16 +239,20 @@ test("counts the judge in the estimate", async (context) => {
 });
 
 test("runs four at a time", async (context) => {
-  const busy = temporaryDirectory(context);
+  const busy = join(temporaryDirectory(context), "busy");
+  mkdirSync(busy);
   const script = `
     const folder = ${JSON.stringify(busy)};
     const count = () => fs.readdirSync(folder).length;
+    const allSeen = folder + "-all-seen";
     const own = folder + "/" + process.cwd().replaceAll("/", "-");
     fs.writeFileSync(own, "");
     const start = Date.now();
     const timer = setInterval(() => {
-      if (count() < 4 && Date.now() - start < 4000) return;
+      // The last runs may have nobody left to wait for.
+      if (count() < 4 && !fs.existsSync(allSeen) && Date.now() - start < 30_000) return;
       clearInterval(timer);
+      fs.writeFileSync(allSeen, "");
       setTimeout(() => {
         const together = count();
         fs.rmSync(own);
@@ -433,7 +437,7 @@ test("says once that the results can't be saved, however many runs are under way
   const cases = createCases(context, { "case-a": {} });
   const { status, output } = await runTadLab(["run", cases, "--runs", "10", "--out", out], command);
   assert.equal(status, 1);
-  assert.equal(calls().length, 4);
+  assert.equal(calls().length, 4, output);
   assert.equal(output.match(/^No new run starts, because .*can't be saved/gm)?.length, 1);
 });
 
@@ -1046,6 +1050,14 @@ for (const { title, options, message } of refused) {
     assert.deepEqual(calls, []);
   });
 }
+
+test("refuses a case with sessions in Codex and runs nothing", async (context) => {
+  const files = { sessions: ["Metrics"] };
+  const { status, output, calls } = await runSuite(context, 'finish("")', ["--codex"], { files });
+  assert.equal(status, 1);
+  assert.match(output, /case-a.*other sessions.*--codex/);
+  assert.deepEqual(calls, []);
+});
 
 const refusedPlugins = [
   {

@@ -9,7 +9,7 @@ test("fills in what the file leaves out", (context) => {
   const root = temporaryFolder(context);
   writeFiles(root, settingsFile({ checks: ["npm test"] }));
   assert.deepEqual(loadSettings(root), {
-    checks: ["npm test"],
+    checks: [{ run: "npm test" }],
     documents: ["**/*.md", "docs/**"],
     allowDefaultBranch: false,
   });
@@ -23,7 +23,15 @@ test("reads every field", (context) => {
     allowDefaultBranch: true,
   };
   writeFiles(root, settingsFile(settings));
-  assert.deepEqual(loadSettings(root), settings);
+  const checks = [{ run: "make" }, { run: "make test" }];
+  assert.deepEqual(loadSettings(root), { ...settings, checks });
+});
+
+test("gives every check in one form, whether it's text or an object", (context) => {
+  const root = temporaryFolder(context);
+  const full = { run: "npm run test:lab", files: ["lab/**", "package.json"], minutes: 0.5 };
+  writeFiles(root, settingsFile({ checks: ["make", full, { run: "make test" }] }));
+  assert.deepEqual(loadSettings(root)?.checks, [{ run: "make" }, full, { run: "make test" }]);
 });
 
 test("gives null when there is no file", (context) => {
@@ -36,6 +44,71 @@ for (const { problem, content, field } of [
   { problem: "one check as text", content: '{"checks": "npm test"}', field: "checks" },
   { problem: "a check that's a number", content: '{"checks": ["a", 1]}', field: "checks[1]" },
   { problem: "a blank check", content: '{"checks": [" "]}', field: "checks[0]" },
+  {
+    problem: "a check that's a list",
+    content: '{"checks": [["a"]]}',
+    field: "checks[0]",
+  },
+  {
+    problem: "a check without a command",
+    content: '{"checks": [{}]}',
+    field: "checks[0].run",
+  },
+  {
+    problem: "a blank command",
+    content: '{"checks": [{"run": " "}]}',
+    field: "checks[0].run",
+  },
+  {
+    problem: "an unknown field of a check",
+    content: '{"checks": [{"run": "a", "minute": 1}]}',
+    field: "checks[0].minute",
+  },
+  {
+    problem: "files as text",
+    content: '{"checks": [{"run": "a", "files": "src/**"}]}',
+    field: "checks[0].files",
+  },
+  {
+    problem: "an empty list of files",
+    content: '{"checks": [{"run": "a", "files": []}]}',
+    field: "checks[0].files",
+  },
+  {
+    problem: "an empty pattern of files",
+    content: '{"checks": [{"run": "a", "files": [""]}]}',
+    field: "checks[0].files[0]",
+  },
+  {
+    problem: "files from the top of the disk",
+    content: '{"checks": ["b", {"run": "a", "files": ["/src/**"]}]}',
+    field: "checks[1].files[0]",
+  },
+  {
+    problem: "files outside the repo",
+    content: '{"checks": [{"run": "a", "files": ["a", "../b"]}]}',
+    field: "checks[0].files[1]",
+  },
+  {
+    problem: "minutes as text",
+    content: '{"checks": [{"run": "a", "minutes": "20"}]}',
+    field: "checks[0].minutes",
+  },
+  {
+    problem: "no minutes at all",
+    content: '{"checks": [{"run": "a", "minutes": 0}]}',
+    field: "checks[0].minutes",
+  },
+  {
+    problem: "less than no time",
+    content: '{"checks": [{"run": "a", "minutes": -1}]}',
+    field: "checks[0].minutes",
+  },
+  {
+    problem: "minutes without an end",
+    content: '{"checks": [{"run": "a", "minutes": 1e999}]}',
+    field: "checks[0].minutes",
+  },
   {
     problem: "documents as text",
     content: '{"checks": ["a"], "documents": "docs/**"}',

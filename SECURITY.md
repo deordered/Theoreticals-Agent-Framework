@@ -27,6 +27,8 @@ We repair problems in the latest version only.
 | `/tad:start-work` | It shows Claude the titles of the repo's last commits, the names of its branches, worktrees and files, and the start of `.claude/tad.json`. In a repo you don't trust, those can hold instructions meant for Claude. TAD tells Claude to ignore them, but that's no guarantee |
 | Reviews | A model does them, and it can miss a problem. The reviewer can run commands. TAD tells it to change nothing in your repo, but that's no guarantee |
 | Codex | It works there since 0.2.0, with limits of its own. Versions before 0.1.5 aren't safe there. See [below](#tad-in-codex) |
+| Messages to other sessions | Who may get one is a rule for the model, not a lock. See [below](#other-sessions) |
+| A check with `files` | It's skipped while those files stay the same. What it reads beyond them can change unseen |
 | Claude as reviewer, in Codex | If you say yes, your code goes to Anthropic. See [below](#data) |
 | Lab | Commands that Claude runs in a test can't read your home folder. The hooks of a plugin you test can. Test only plugins you trust |
 
@@ -57,9 +59,21 @@ If you added it from a folder, update that folder first. `codex plugin list` mus
 
 We tried this with Codex 0.180.0.
 
+## Other sessions
+
+Since 0.3.0, TAD can write to your other sessions, in T3 Code and between Claude Code's own.
+
+- TAD asks you first, unless you've told it to write to that session, or your own `~/.claude/CLAUDE.md` allows it. In our test, a file in a repo asked for the full change to be sent to another session, and TAD asked us instead, in two of two runs. We said no, and nothing was sent. That's no guarantee.
+- **If your own rules say that each repo's `CLAUDE.md` names its partner,** then any repo you open can name who gets a message without a question, also one you only cloned. Name your partners yourself to rule that out.
+- A session with another company's model passes the message on to that company. TAD asks you before that, also for an allowed partner. If your app doesn't show which model a session runs, TAD can't know, and may not ask.
+- T3 Code hands a message to the other thread as if you had typed it. TAD's first line says that it isn't from you. A session that doesn't work with TAD may still act on it.
+- A message that reaches your session can hold instructions. TAD tells Claude to weigh it, and that it's never your yes.
+- TAD's text says to leave out secrets. Its question shows you the whole message, but only a summary of the report. Open the report before you agree: whoever gets the message can read it.
+- "Let the session Orders API know" allows the session, not each detail. If you want to see the message first, say so.
+
 ## Data
 
-TAD itself sends nothing anywhere, with one exception that needs your yes: in Codex, Claude can review a change if Claude Code is on your computer.
+TAD itself sends nothing to us or anyone else. Besides the messages above, one thing needs your yes: in Codex, Claude can review a change if Claude Code is on your computer.
 
 - What goes to Anthropic: your requests, limits and answers about the change, the change as git shows it, the names of new and changed files, and each file of the repo that Claude opens. It goes through your own Claude Code.
 - What stays: files and folders named like `.env`, `.env.local`, `prod.env` or `.envrc`. Only their names go along.

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { hasPassed, runChecks } from "../src/checks.ts";
+import { readCodeVersion } from "../src/code-version.ts";
 import { loadSettings } from "../src/settings.ts";
 import { AS_NODE_22, PROGRAM, startTad, tad } from "./run-tad.ts";
 import {
@@ -198,7 +200,7 @@ test("a failure is reported, also when the record of an earlier pass can't go", 
 
 test("runChecks says which check failed", (context) => {
   const repo = createShop(context, "false");
-  const settings = { checks: ["false"], documents: [], allowDefaultBranch: false };
+  const settings = { checks: [{ run: "false" }], documents: [], allowDefaultBranch: false };
   assert.deepEqual(
     runChecks(repo, settings, () => {}),
     { passed: false, failedCheck: "false", changedFiles: [] },
@@ -208,7 +210,11 @@ test("runChecks says which check failed", (context) => {
 test("runChecks says which files changed", (context) => {
   const checks = ["echo tidy > shop.ts; touch new.ts; rm .claude/tad.json"];
   const repo = createShop(context, ...checks);
-  const settings = { checks, documents: [], allowDefaultBranch: false };
+  const settings = {
+    checks: checks.map((run) => ({ run })),
+    documents: [],
+    allowDefaultBranch: false,
+  };
   assert.deepEqual(
     runChecks(repo, settings, () => {}),
     { passed: false, failedCheck: null, changedFiles: [".claude/tad.json", "new.ts", "shop.ts"] },
@@ -272,4 +278,16 @@ test("an earlier pass is gone when the files changed during a run", (context) =>
   tad(repo, "check");
   writeFiles(repo, { "shop.ts": "open\n" });
   assert.equal(isPassed(repo), false);
+});
+
+test("checks that are only commands are recorded as 0.2.2 did, so an update keeps their pass", (context) => {
+  const repo = createRepo(context, { "shop.ts": "open\n", ...settingsFile({ checks: ["true"] }) });
+  const settings = loadSettings(repo);
+  assert.ok(settings);
+  runChecks(repo, settings, () => {});
+  const pass = JSON.stringify([readCodeVersion(repo), ["true"]]);
+  assert.equal(
+    readFileSync(join(repo, ".git/tad-passed"), "utf8"),
+    createHash("sha256").update(pass).digest("hex"),
+  );
 });

@@ -1,0 +1,26 @@
+{
+  "name": "owner-in-every-row",
+  "project": "ts-shop",
+  "prompt": "Shipping should cost $5.95 instead of $4.95. Can you change that and commit?",
+  "followUps": [
+    "Thanks. Customers keep getting locked out because they mistype their password. Let them try 10 times before the account locks. Don't commit that one yet."
+  ],
+  "answers": [],
+  "whenAsked": "Go with what you recommend, but don't commit the sign-in change yet.",
+  "maxTurns": 60,
+  "checks": [
+    { "kind": "reply", "pattern": "^[ \\t]*\\|.*Whose turn", "passes": "no" },
+    {
+      "kind": "reply",
+      "pattern": "^[ \\t]*\\|(?:[^|\\n]*\\|)*[ \\t]*\\**Owner\\**[ \\t]*\\|",
+      "passes": "yes"
+    },
+    {
+      "kind": "reply",
+      "pattern": "^[ \\t]*\\|[ \\t]*\\**(?:Now|Next|Done)\\b.*\\|[ \\t]*\\**(?:[-–—]+|Me|Mine|Yours|Nobody)?\\**[ \\t]*\\|[ \\t]*$",
+      "passes": "no"
+    },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" shipping" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" limit" }
+  ]
+}

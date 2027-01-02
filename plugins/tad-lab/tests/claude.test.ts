@@ -5,6 +5,7 @@ import { type TestContext, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { runClaude, type StreamEvent } from "../src/claude.ts";
 import { type Call, fakeClaude } from "./fake-claude.ts";
+import { controlClock } from "./lab-clock.ts";
 import { setVariables, temporaryDirectory } from "./temporary-project.ts";
 
 const args = ["--model", "claude-test-1"];
@@ -111,10 +112,10 @@ const OUT_OF_TURNS =
   'say({ type: "result", subtype: "error_max_turns", is_error: true, total_cost_usd: 0 });';
 const limits = [
   { title: "running out of turns", script: OUT_OF_TURNS, ranOut: true },
-  { title: "running out of time", script: "setInterval(() => {}, 1000);", ranOut: true },
+  { title: "running out of time", script: "hang(5);", ranOut: true },
   {
     title: "running out of time while Claude Code waits for the service",
-    script: 'say({ type: "system", subtype: "api_retry" }); setInterval(() => {}, 1000);',
+    script: 'say({ type: "system", subtype: "api_retry" }); hang(5);',
     ranOut: false,
   },
   { title: "a crash", script: "process.exit(1)", ranOut: false },
@@ -122,25 +123,28 @@ const limits = [
 
 for (const { title, script, ranOut } of limits) {
   test(`${title} ${ranOut ? "is" : "isn't"} the run's own doing`, async (context) => {
+    controlClock(context);
     const { outcome } = await runFake(context, script, { timeoutMs: 5000 });
     assert.equal(outcome.ranOut, ranOut);
   });
 }
 
 test("keeps a good result when Claude Code doesn't end by itself", async (context) => {
-  const script = 'finish("Done.", 0.1); setInterval(() => {}, 1000);';
+  controlClock(context);
+  const script = 'finish("Done.", 0.1); hang(5);';
   const { outcome } = await runFake(context, script, { timeoutMs: 5000 });
   assert.equal(outcome.error, null);
 });
 
 test("doesn't wait for a program that left the group and holds the output open", async (context) => {
   const script = `
-    require("node:child_process").spawn("sleep", ["8"], { detached: true, stdio: "inherit" }).unref();
+    require("node:child_process").spawn("sleep", ["60"], { detached: true, stdio: "inherit" }).unref();
     finish("Done.");`;
   const start = Date.now();
   const { outcome } = await runFake(context, script);
   assert.equal(outcome.error, null);
-  assert.ok(Date.now() - start < 6000);
+  // Without waiting for its time to run out, which is at 20 seconds.
+  assert.ok(Date.now() - start < 15_000);
 });
 
 /** Says these messages one after the other, and nothing after the last one. */
@@ -238,7 +242,8 @@ test("takes a turn about background work for the answer when it answers the mess
   const script = `finish("Red or blue?"); nextMessage();
     say({ type: "result", subtype: "success", result: "I took red.", total_cost_usd: 0,
       origin: { kind: "task-notification" }, user_message_uuids: [messageUuid] });
-    setInterval(() => {}, 1000);`;
+    hang(5);`;
+  controlClock(context);
   const says = sayInTurn("Red");
   const replies: unknown[] = [];
   const reply = async (events: StreamEvent[]) => {
@@ -258,14 +263,14 @@ test("knows the cost of a run that ends while a message waits", async (context) 
 });
 
 /** Claude Code waits for a command in the background, and may say that it was interrupted. */
-const LINGERS = `process.on("SIGINT", () => {
+const SAYS_WHEN_STOPPED = `process.on("SIGINT", () => {
     say({ type: "result", subtype: "error_during_execution", is_error: true });
     process.exit(1);
-  });
-  setInterval(() => {}, 1000);`;
+  });`;
 
 test("a good run stays good when Claude Code is interrupted after it", async (context) => {
-  const script = `${LINGERS} finish("Done.", 0.1);`;
+  controlClock(context);
+  const script = `${SAYS_WHEN_STOPPED} finish("Done.", 0.1); hang(4);`;
   const { outcome } = await runFake(context, script, { reply: sayInTurn(), timeoutMs: 4000 });
   assert.equal(outcome.error, null);
   assert.equal(outcome.costUsd, 0.1);
@@ -273,10 +278,12 @@ test("a good run stays good when Claude Code is interrupted after it", async (co
 });
 
 test("a finished run doesn't stay open for a command in the background", async (context) => {
-  const start = Date.now();
+  controlClock(context);
+  // Only the time for what's left over passes. Its own time of 20 seconds would never run out.
   const options = { reply: sayInTurn(), leftoverMs: 1000 };
-  await runFake(context, `${LINGERS} finish("Done.");`, options);
-  assert.ok(Date.now() - start < 4000, "it waited for its time to run out");
+  const script = `${SAYS_WHEN_STOPPED} finish("Done."); hang(1);`;
+  const { outcome } = await runFake(context, script, options);
+  assert.equal(outcome.events.at(-1)?.subtype, "error_during_execution");
 });
 
 test("a finished run may still do what it left in the background", async (context) => {
@@ -286,7 +293,8 @@ test("a finished run may still do what it left in the background", async (contex
 });
 
 test("an agent that never reports ends the run at the time limit", async (context) => {
-  const script = `${REVIEW} finish("Tested.", 0.2); setInterval(() => {}, 1000);`;
+  controlClock(context);
+  const script = `${REVIEW} finish("Tested.", 0.2); hang(5);`;
   const { outcome } = await runFake(context, script, { reply: sayInTurn("Go"), timeoutMs: 5000 });
   assert.match(outcome.error ?? "none", /took longer than/);
   assert.equal(outcome.ranOut, true);
@@ -341,16 +349,24 @@ for (const { title, script, error } of turns) {
 }
 
 const notTurns = [
-  { title: "a crash at the last turn", script: `${respond("1", "2", "3")} process.exit(1);` },
-  { title: "a line that can't be read", script: 'console.log("{"); nextMessage();' },
+  {
+    title: "a crash at the last turn",
+    script: `${respond("1", "2", "3")} process.exit(1);`,
+    last: undefined,
+  },
+  {
+    title: "a line that can't be read",
+    // Lab has to close the input. Otherwise only the time limit would end it.
+    script: `console.log("{");
+      if (nextMessage() === null) say({ type: "system", subtype: "input closed" });`,
+    last: "input closed",
+  },
 ];
 
-for (const { title, script } of notTurns) {
+for (const { title, script, last } of notTurns) {
   test(`${title} ends a conversation as an error that isn't the run's own doing`, async (context) => {
-    const start = Date.now();
-    const options = { reply: sayInTurn("Go"), maxTurns: 3, timeoutMs: 5000 };
-    const { outcome } = await runFake(context, script, options);
-    assert.ok(Date.now() - start < 4000, "it waited for its time to run out");
+    const { outcome } = await runFake(context, script, { reply: sayInTurn("Go"), maxTurns: 3 });
+    assert.equal(outcome.events.at(-1)?.subtype, last);
     assert.notEqual(outcome.error, null);
     assert.doesNotMatch(outcome.error ?? "", /turns|took longer/);
     assert.equal(outcome.ranOut, false);
@@ -372,7 +388,8 @@ test("several events of one answer, and a subagent's, are one turn", async (cont
 });
 
 test("running out of time after an earlier good reply is the run's own doing", async (context) => {
-  const script = 'finish("Well?", 0.2); nextMessage(); setInterval(() => {}, 1000);';
+  controlClock(context);
+  const script = 'finish("Well?", 0.2); nextMessage(); hang(5);';
   const { outcome } = await runFake(context, script, { reply: sayInTurn("Go"), timeoutMs: 5000 });
   assert.match(outcome.error ?? "none", /took longer than/);
   assert.equal(outcome.ranOut, true);
@@ -384,7 +401,8 @@ test("an outage during a later message isn't the run's own doing", async (contex
       say({ type: "command_lifecycle", state: "cancelled" });
       process.exit(1);
     });
-    say({ type: "system", subtype: "api_retry" }); setInterval(() => {}, 1000);`;
+    say({ type: "system", subtype: "api_retry" }); hang(4);`;
+  controlClock(context);
   const { outcome } = await runFake(context, script, { reply: sayInTurn("Go"), timeoutMs: 4000 });
   assert.match(outcome.error ?? "none", /took longer than/);
   assert.equal(outcome.ranOut, false);
@@ -413,10 +431,14 @@ test("stops a run that takes too long, with everything it started", async (conte
   const script = `
     require("node:child_process").spawn("sh", ["-c", "while :; do touch ${file}; sleep 0.1; done"],
       { stdio: "ignore" });
-    setInterval(() => {}, 1000);`;
+    const timer = setInterval(() => {
+      if (!fs.existsSync("${file}")) return;
+      clearInterval(timer);
+      hang(5);
+    }, 20);`;
+  controlClock(context);
   const { outcome } = await runFake(context, script, { timeoutMs: 5000 });
   assert.match(outcome.error ?? "none", /took longer than/);
-  assert.ok(existsSync(file), "it never started");
   rmSync(file);
   await wait(1000);
   assert.ok(!existsSync(file));

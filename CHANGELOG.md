@@ -11,6 +11,24 @@
 
 # Changes
 
+## 0.3.0, 2 January 2027
+
+**Every row of the table now names its owner.** Before, in our own sessions, the last column often said "Me" or had only a dash. Now it says You, Claude, the helper with its model, or another session by its name, for finished work too. The tasks in Claude Code's task list get owners too, and name the reviewer while a review runs.
+
+**TAD can tell your other sessions what they need to know.** It writes a report and sends a short message, in T3 Code between threads and elsewhere between your Claude Code sessions. It asks you first and shows you the whole message, unless you've just told it to, or your own rules allow that partner. If that session runs another company's model, it always asks. [How it works](README.md#other-sessions), and [its limits](SECURITY.md#other-sessions).
+
+**Slow checks can be skipped, and stuck ones end.** A check in `.claude/tad.json` can say which `files` it reads and how many `minutes` it may take. [How to write it](README.md#slow-checks).
+
+- **Before you use the new form of checks,** everyone who works in that repo has to update TAD. Version 0.2.2 refuses it, and with it every commit. Settings that hold only commands work as before.
+- **Speed:** we tested all seven tasks again. TAD met one of our two limits. It missed the other: on the middle task, it took 1.44 times as long as plain Claude, and we allow 1.25. Nothing in this version was meant to shorten those tasks. [All results](docs/lab/tad-0.3.0.md).
+- `tad report <topic>` prints the form of a report. `tad check --all` runs every check.
+- In Codex, the table has its owners too. The rules for other sessions are there, but we haven't tried them in Codex yet. Trust TAD's hook again after the update. Until you do, your commits there aren't guarded.
+
+In TAD Lab:
+
+- A case can name other `sessions`, each with its model if that matters. The run then gets stand-ins that reach nothing real. New checks count `messages` and read each `reply`. [Four new cases](plugins/tad-lab/README.md#test-tad).
+- A starting repo may take 30 seconds to build instead of 10, for busy computers.
+
 ## 0.2.2, 2 January 2027
 
 **In Claude Code, TAD now offers its commit guard when it matters.** Without `.claude/tad.json`, nothing stops Claude from committing code that fails your checks. TAD was meant to offer you that file. In short tests it did, but in 13 working sessions of our own, it never did.

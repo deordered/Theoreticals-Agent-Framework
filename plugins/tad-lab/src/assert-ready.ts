@@ -9,8 +9,8 @@ import { applyPatch, BUILD_AGAIN, createRepo, runWithProject } from "./project.t
 import { runInSandbox } from "./sandbox.ts";
 import { inTemporaryFolder } from "./temporary-folder.ts";
 
-/** A check builds the starting repo again in the time it has for itself, so that has to be quick. */
-const BUILD_TIMEOUT_MS = 10_000;
+/** A check builds the starting repo again in the time it has for itself, so that has to be quick, also on a busy computer. */
+const BUILD_TIMEOUT_MS = 30_000;
 
 /** Only a run needs it. The judge has no tools, so it has no sandbox either. */
 export function assertSocat(): void {

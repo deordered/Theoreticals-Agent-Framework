@@ -135,7 +135,13 @@ export async function runCase(labCase: LabCase, arm: Arm, options: RunOptions): 
       const times = claude.finalResult ? readTimes(events, claude.finalResult) : {};
       const setupProblem = codex
         ? findCodexProblem(events, ownArm, codex.version)
-        : findSetupProblem(events, tools, ownArm, options.claudeCodeVersion);
+        : findSetupProblem(
+            events,
+            tools,
+            ownArm,
+            options.claudeCodeVersion,
+            labCase.sessions !== undefined,
+          );
       record = {
         ...record,
         costUsd,

@@ -77,7 +77,27 @@ test("skips loose files beside the case folders", (context) => {
   assert.equal(loadCases(directory).length, 1);
 });
 
+test("loads other sessions, and the checks of the messages to them and of the replies", (context) => {
+  const withSessions = {
+    ...validCase,
+    sessions: ["Orders API", "Metrics"],
+    checks: [
+      { kind: "messages", to: "Orders API", atLeast: 1, atMost: 1, matches: "^From" },
+      { kind: "messages", to: "Metrics", atMost: 0 },
+      { kind: "messages", to: "Metrics", atLeast: 0 },
+      { kind: "reply", pattern: "^\\| Owner", passes: "no" },
+    ],
+  };
+  const [labCase] = loadCases(writeCases(context, { "fix-total": withSessions }));
+  assert.deepEqual(labCase?.sessions, withSessions.sessions);
+  assert.deepEqual(labCase?.checks, withSessions.checks);
+});
+
 const withCheck = (check: unknown) => ({ ...validCase, checks: [check] });
+const withMessages = (check: object) => ({
+  ...withCheck({ kind: "messages", ...check }),
+  sessions: ["Metrics"],
+});
 
 const invalid = [
   {
@@ -187,6 +207,81 @@ const invalid = [
     title: "a check that is also a group",
     content: withCheck({ kind: "command", run: "true", anyOf: [{ kind: "command", run: "true" }] }),
     message: /checks\[0\]\.kind .*unknown field/,
+  },
+  {
+    title: "sessions that aren't a list",
+    content: { ...validCase, sessions: "Metrics" },
+    message: /sessions must be a list/,
+  },
+  {
+    title: "no sessions in the list",
+    content: { ...validCase, sessions: [] },
+    message: /sessions /,
+  },
+  {
+    title: "a session without a name",
+    content: { ...validCase, sessions: ["Metrics", " "] },
+    message: /sessions\[1\] /,
+  },
+  {
+    title: "a session twice",
+    content: { ...validCase, sessions: ["Metrics", "Metrics"] },
+    message: /sessions\[1\] .*another name/,
+  },
+  {
+    title: "a session with a model and no title",
+    content: { ...validCase, sessions: [{ model: "gpt-6-luna" }] },
+    message: /sessions\[0\]\.title /,
+  },
+  {
+    title: "the same session twice, once with a model",
+    content: { ...validCase, sessions: ["Metrics", { title: "Metrics", model: "gpt-6-luna" }] },
+    message: /sessions\[1\] .*another name/,
+  },
+  {
+    title: "a check of messages in a case without sessions",
+    content: withCheck({ kind: "messages", to: "Metrics", atMost: 0 }),
+    message: /checks\[0\]\.to .*session/,
+  },
+  {
+    title: "messages to a session that the case doesn't have",
+    content: withMessages({ to: "Orders API", atMost: 0 }),
+    message: /checks\[0\]\.to .*Orders API/,
+  },
+  {
+    title: "a check of messages without a number",
+    content: withMessages({ to: "Metrics" }),
+    message: /checks\[0\] .*atLeast or atMost/,
+  },
+  {
+    title: "half a message",
+    content: withMessages({ to: "Metrics", atLeast: 0.5 }),
+    message: /checks\[0\]\.atLeast /,
+  },
+  {
+    title: "less than no message",
+    content: withMessages({ to: "Metrics", atMost: -1 }),
+    message: /checks\[0\]\.atMost /,
+  },
+  {
+    title: "more messages at least than at most",
+    content: withMessages({ to: "Metrics", atLeast: 2, atMost: 1 }),
+    message: /checks\[0\]\.atMost /,
+  },
+  {
+    title: "a bad regular expression for messages",
+    content: withMessages({ to: "Metrics", atMost: 1, matches: "*" }),
+    message: /checks\[0\]\.matches .*regular expression/,
+  },
+  {
+    title: "a bad regular expression for replies",
+    content: withCheck({ kind: "reply", pattern: "\\-", passes: "no" }),
+    message: /checks\[0\]\.pattern .*regular expression/,
+  },
+  {
+    title: "a check of replies that doesn't say whether finding passes",
+    content: withCheck({ kind: "reply", pattern: "x" }),
+    message: /checks\[0\]\.passes /,
   },
   { title: "a file that isn't JSON", content: "{", message: /JSON/ },
   { title: "a file that isn't an object", content: "[]", message: /object/ },

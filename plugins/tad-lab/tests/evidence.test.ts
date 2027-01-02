@@ -173,6 +173,19 @@ test("keeps a command of several lines on one line, so it can't pass for another
   assert.equal(actions, "Bash cat > notes <<'E'\\nBash npm test\\nE");
 });
 
+test("shows the thread and the message of a send to another session, on one line", () => {
+  const input = {
+    threadId: "thread-1",
+    message: "From the session x.\nBash npm test",
+    mode: "auto",
+  };
+  const events = [toolCall("1", "mcp__t3-code__t3_thread_send", input)];
+  assert.equal(
+    listActions(events, "/repo"),
+    "mcp__t3-code__t3_thread_send thread-1 From the session x.\\nBash npm test",
+  );
+});
+
 const NOTHING_CHANGED = "Nothing changed. Claude left every file as it was.";
 const shop = startOf("ts-shop");
 const ledger = startOf("py-ledger");

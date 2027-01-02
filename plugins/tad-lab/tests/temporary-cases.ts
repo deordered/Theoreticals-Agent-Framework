@@ -9,6 +9,7 @@ export type CaseFiles = {
   change?: string;
   followUps?: unknown;
   whenAsked?: unknown;
+  sessions?: string[];
   checks?: unknown[];
   examples?: Example[];
   changes?: Record<string, string>;
@@ -39,14 +40,14 @@ export function createCases(context: TestContext, cases: Record<string, CaseFile
   for (const [name, files] of Object.entries(cases)) {
     const { checks = [{ kind: "command", run: "true" }], examples = [], changes = {} } = files;
     const { prompt = "Do it", checkScript = "exit 0\n", prepareScript } = files;
-    const { change, followUps, whenAsked } = files;
+    const { change, followUps, whenAsked, sessions } = files;
     const directory = join(all, name);
     mkdirSync(join(directory, "changes"), { recursive: true });
     const basics = { name, project: "ts-shop", prompt, answers: [], maxTurns: 5, checks };
     // A field without a value stays out of the file.
     writeFileSync(
       join(directory, "case.json"),
-      JSON.stringify({ ...basics, change, followUps, whenAsked }),
+      JSON.stringify({ ...basics, change, followUps, whenAsked, sessions }),
     );
     writeFileSync(join(directory, "check.sh"), checkScript);
     if (prepareScript) writeFileSync(join(directory, "prepare.sh"), prepareScript);

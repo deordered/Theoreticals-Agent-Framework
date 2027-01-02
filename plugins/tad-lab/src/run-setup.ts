@@ -7,6 +7,7 @@ import { claudeFolder } from "./claude.ts";
 import { findPrograms, hiddenFolders } from "./programs.ts";
 import { applyPatch, createRepo, type StartingRepo } from "./project.ts";
 import type { Arm } from "./run-case.ts";
+import { SESSION_SERVER, SESSION_TOOLS } from "./session-server.ts";
 
 export type RunSetup = {
   repo: string;
@@ -70,8 +71,13 @@ const YOUR_CLAUDE_FILES = [
   "skills/**",
 ];
 
-/** Read once, so editing it meanwhile changes no run. */
-const PERMISSION_HOST = readFileSync(join(import.meta.dirname, "permission-host.ts"), "utf8");
+/** Read once, so editing them meanwhile changes no run. */
+const readSource = (name: string) => readFileSync(join(import.meta.dirname, name), "utf8");
+const PERMISSION_HOST = readSource("permission-host.ts");
+const SESSION_SERVER_SOURCE = readSource("session-server.ts");
+/** Both servers import it, so its copy keeps this name. */
+const STDIO_SERVER = "stdio-server.ts";
+const STDIO_SERVER_SOURCE = readSource(STDIO_SERVER);
 
 /** Puts everything a run needs in `folder`, which holds nothing else. */
 export async function setUpRun(
@@ -98,10 +104,24 @@ export async function setUpRun(
   const { answers, whenAsked } = labCase;
   // Last, so it only answers what no other rule fits.
   const rules = whenAsked === null ? answers : [...answers, { question: "", say: whenAsked }];
-  const host = {
+  const { sessions } = labCase;
+  write(STDIO_SERVER, STDIO_SERVER_SOURCE);
+  const server = (name: string, source: string, env: Record<string, string>) => ({
     command: process.execPath,
-    args: [write("permission-host.mts", PERMISSION_HOST)],
-    env: { TAD_LAB_ANSWERS: writeJson("answers.json", rules), TAD_LAB_REPO: repo },
+    args: [write(name, source)],
+    env,
+  });
+  const mcpServers = {
+    lab: server("permission-host.mts", PERMISSION_HOST, {
+      TAD_LAB_ANSWERS: writeJson("answers.json", rules),
+      TAD_LAB_REPO: repo,
+      ...(sessions && { TAD_LAB_TOOLS: SESSION_TOOLS.join() }),
+    }),
+    ...(sessions && {
+      [SESSION_SERVER]: server("session-server.mts", SESSION_SERVER_SOURCE, {
+        TAD_LAB_SESSIONS: JSON.stringify(sessions),
+      }),
+    }),
   };
   const { path, folders } = findPrograms();
   // Claude Code does this in a file of its own, which is closed here with the rest of your folder.
@@ -114,7 +134,7 @@ export async function setUpRun(
     args: [
       ...["-p", "--model", model, ...(arm.agent ? ["--agent", arm.agent.name] : [])],
       ...["--setting-sources", "project", "--strict-mcp-config"],
-      ...["--mcp-config", writeJson("mcp.json", { mcpServers: { lab: host } })],
+      ...["--mcp-config", writeJson("mcp.json", { mcpServers })],
       ...["--settings", writeJson("settings.json", limitReads(labCase, plugins, folders))],
       ...["--permission-prompt-tool", "mcp__lab__decide", "--tools", tools.join(",")],
       ...["--output-format", "stream-json", "--verbose", "--max-turns", String(labCase.maxTurns)],

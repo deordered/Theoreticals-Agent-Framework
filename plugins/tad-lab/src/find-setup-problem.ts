@@ -1,5 +1,6 @@
 import type { StreamEvent } from "./claude.ts";
 import type { Arm } from "./run-case.ts";
+import { SESSION_SERVER, SESSION_TOOLS } from "./session-server.ts";
 
 /** Claude Code reports the tool Agent by this old name. */
 const OLD_AGENT_NAME = "Task";
@@ -24,6 +25,7 @@ export function findSetupProblem(
   tools: string[],
   { name, pluginDirectories, firstCommand }: Arm,
   claudeCodeVersion: string,
+  hasSessions = false,
 ): SetupProblem | null {
   const start = findStart(events);
   if (!start) return passing("claude didn't say how it was set up");
@@ -61,6 +63,7 @@ export function findSetupProblem(
     return passing(`claude wasn't offered all the tools it needs, missing: ${list(missing)}`);
   }
   const expected = [...tools, ...(tools.includes("Agent") ? [OLD_AGENT_NAME] : []), FIXED_TOOL];
+  if (hasSessions) expected.push(...SESSION_TOOLS);
   const extra = offered.filter(
     (name) => !expected.includes(name) && !name.startsWith("mcp__lab__"),
   );
@@ -68,12 +71,18 @@ export function findSetupProblem(
     return passing(`claude was offered tools that Lab didn't choose: ${list(extra)}`);
   }
   const servers = start.mcp_servers ?? [];
-  const others = servers.map(({ name }) => name).filter((name) => name !== "lab");
+  const own = ["lab", ...(hasSessions ? [SESSION_SERVER] : [])];
+  const others = servers.map(({ name }) => name).filter((name) => !own.includes(name));
   if (others.length > 0) {
     return passing(`an MCP server that isn't Lab's was loaded: ${list(others)}`);
   }
-  if (!servers.some(({ status }) => status === "connected")) {
+  const isConnected = (wanted: string) =>
+    servers.some(({ name, status }) => name === wanted && status === "connected");
+  if (!isConnected("lab")) {
     return passing("Lab's permission host didn't start");
+  }
+  if (hasSessions && !isConnected(SESSION_SERVER)) {
+    return passing("Lab's stand-in for other sessions didn't start");
   }
   return start.sandbox_enabled ? null : passing("Claude Code's sandbox was off");
 }

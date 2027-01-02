@@ -137,6 +137,17 @@ test("a commit is refused after a check failed", (context) => {
   assert.match(readRefusal(repo, "git commit --allow-empty -m x"), /`tad check`/);
 });
 
+test("a pass with a skipped check allows a commit, until a file changes again", (context) => {
+  const checks = [{ run: "true", files: ["shop.ts"] }];
+  const repo = createShop(context, { checks }, { "cart.ts": "" });
+  tad(repo, "check");
+  writeFiles(repo, { "cart.ts": "full\n" });
+  assert.match(tad(repo, "check").output, /^Skipped: /m);
+  assertCommits(repo, "git commit -qam x");
+  writeFiles(repo, { "cart.ts": "empty\n" });
+  assert.match(readRefusal(repo, "git commit -qam x"), /`tad check`/);
+});
+
 test("an older staged version is refused by name, and staging it again lands it", (context) => {
   const repo = createShop(context, { checks: ["sh -n shop.sh"] }, { "shop.sh": "echo open\n" });
   writeFiles(repo, { "shop.sh": "if broken (\n" });

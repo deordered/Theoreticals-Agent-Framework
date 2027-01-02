@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { answerRequest, type HostRule } from "../src/permission-host.ts";
+import { SESSION_TOOLS } from "../src/session-server.ts";
+import { request, talkTo } from "./mcp-talk.ts";
 import { temporaryDirectory } from "./temporary-project.ts";
 
 const limitQuestion = {
@@ -133,6 +134,28 @@ for (const tool of denied) {
   });
 }
 
+test("the tools for other sessions are the two of T3 Code", () => {
+  assert.deepEqual(SESSION_TOOLS, ["mcp__t3-code__t3_thread_list", "mcp__t3-code__t3_thread_send"]);
+});
+
+for (const tool of [
+  ...SESSION_TOOLS,
+  "mcp__t3-code__t3_thread_read",
+  "SendMessage",
+  "ListAgents",
+]) {
+  test(`denies ${tool} in a case without sessions`, () => {
+    assert.equal(answerRequest(tool, {}, [], "/repo").behavior, "deny");
+  });
+}
+
+test("allows exactly the extra tools it's given", () => {
+  const behaviorOf = (tool: string) => answerRequest(tool, {}, [], "/repo", SESSION_TOOLS).behavior;
+  assert.deepEqual(SESSION_TOOLS.map(behaviorOf), ["allow", "allow"]);
+  const others = ["mcp__t3-code__t3_thread_read", "SendMessage", "ListAgents"];
+  assert.deepEqual(others.map(behaviorOf), ["deny", "deny", "deny"]);
+});
+
 /** A repo with a folder outside it, and links that lead there. */
 function repoWithWaysOut(context: TestContext): string {
   const directory = temporaryDirectory(context);
@@ -210,25 +233,13 @@ test("denies a Glob whose pattern leads outside", () => {
 });
 
 /** Runs the host as Claude Code does, sends it the lines, and returns its answers. */
-function talk(context: TestContext, lines: string[], rules: unknown = []): unknown[] {
+function talk(context: TestContext, lines: string[], rules: unknown = [], env = {}): unknown[] {
   const answers = join(temporaryDirectory(context), "answers.json");
   writeFileSync(answers, JSON.stringify(rules));
   const host = join(import.meta.dirname, "../src/permission-host.ts");
-  const { stdout, stderr, status } = spawnSync(process.execPath, [host], {
-    input: `${lines.join("\n")}\n`,
-    encoding: "utf8",
-    env: { TAD_LAB_ANSWERS: answers, TAD_LAB_REPO: "/repo" },
-    timeout: 10_000,
-  });
-  assert.deepEqual({ stderr, status }, { stderr: "", status: 0 });
-  return stdout
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
+  const variables = { TAD_LAB_ANSWERS: answers, TAD_LAB_REPO: "/repo", ...env };
+  return talkTo(process.execPath, [host], variables, lines);
 }
-
-const request = (id: number, method: string, params: unknown = {}) =>
-  JSON.stringify({ jsonrpc: "2.0", id, method, params });
 
 test("the host introduces itself with the protocol version it was asked for", (context) => {
   const initialize = request(1, "initialize", {
@@ -302,4 +313,16 @@ test("the host goes on after a line that isn't JSON", (context) => {
     { jsonrpc: "2.0", id: null, error: { code: -32700, message: "not JSON" } },
     { jsonrpc: "2.0", id: 6, result: {} },
   ]);
+});
+
+test("the host takes the extra tools from its environment", (context) => {
+  const send = decide(7, "mcp__t3-code__t3_thread_send", {});
+  const behaviorWith = (env: object) => {
+    const [answer] = talk(context, [send], [], env) as [
+      { result: { content: { text: string }[] } },
+    ];
+    return JSON.parse(answer.result.content[0]?.text ?? "").behavior;
+  };
+  assert.equal(behaviorWith({}), "deny");
+  assert.equal(behaviorWith({ TAD_LAB_TOOLS: SESSION_TOOLS.join() }), "allow");
 });

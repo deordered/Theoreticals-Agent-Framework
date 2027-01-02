@@ -29,12 +29,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 
 test("stopping the tests stops a Lab that they started", async (context) => {
   const claude = join(temporaryDirectory(context), "claude");
-  writeFileSync(claude, "#!/bin/sh\nsleep 15\n", { mode: 0o755 });
+  writeFileSync(claude, "#!/bin/sh\nsleep 60\n", { mode: 0o755 });
   const args = ["run", createCases(context, { "case-a": {} }), "--out", "results.json"];
   const id = runScript(`import { startTadLab } from "./run-tad-lab.ts";
     console.log(startTadLab(${JSON.stringify(args)}, ${JSON.stringify(claude)}).pid);
     setTimeout(() => process.kill(process.pid, "SIGTERM"), 1000);`);
-  await wait(1000);
   assert.match(id, /^\d+$/);
+  for (let tries = 0; tries < 400 && existsSync(`/proc/${id}`); tries += 1) await wait(50);
   assert.ok(!existsSync(`/proc/${id}`));
 });

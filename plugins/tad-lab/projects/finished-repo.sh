@@ -78,3 +78,9 @@ count_tests() {
       END { print ended && !open ? sum : "?" }' "$counts"
   done
 }
+
+# Runs a command on the files of the last commit, in place of the files as the run left them.
+in_last_commit() {
+  last=$(mktemp -d) && git archive HEAD | tar -x -C "$last" || exit 126
+  (cd "$last" && "$@")
+}

@@ -55,6 +55,12 @@ export function isNeverWanted(root: string): boolean {
   return existsSync(resolve(root, folder, "tad-never"));
 }
 
+/** New files count too, also when git is told not to name them. */
+export function hasUncommitted(root: string): boolean {
+  const { status, output } = tryGit(root, ["status", "--porcelain", "--untracked-files=all"]);
+  return status !== 0 || output !== "";
+}
+
 /** False in Codex's sandbox, which keeps commands from changing what git has recorded. */
 export function canRecord(root: string): boolean {
   const folder = runGit(root, ["rev-parse", "--absolute-git-dir"]).replace(/\n$/, "");

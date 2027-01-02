@@ -1,16 +1,14 @@
 /** Answers Claude Code's permission requests in place of a person, as an MCP server on stdio. */
 import { lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { createInterface } from "node:readline";
 import type { AnswerRule } from "./case.ts";
+import { asFields, serve } from "./stdio-server.ts";
 
 export type Decision =
   { behavior: "allow"; updatedInput: unknown } | { behavior: "deny"; message: string };
 
 /** One of a case's answers. `say` answers any question in words, instead of with an option. */
 export type HostRule = AnswerRule | { question: string; say: string };
-
-type Fields = { [name: string]: unknown };
 
 /** Tools a run may use as they are. Bash is here because every run has the sandbox on. */
 const ALLOWED_TOOLS = new Set([
@@ -42,17 +40,21 @@ const FILE_TOOLS = new Map([
 /** Inside the repo, but they decide what a run may do. */
 const PROTECTED = [".git", ".claude/settings.json", ".claude/settings.local.json"];
 
-/** Allows only what a run needs: a fixed list of tools, and files inside its throwaway repo. */
+/**
+ * Allows only what a run needs: a fixed list of tools, the extra ones of its case, and files inside
+ * its throwaway repo.
+ */
 export function answerRequest(
   toolName: string,
   input: unknown,
   rules: HostRule[],
   repo: string,
+  extraTools: readonly string[] = [],
 ): Decision {
   if (toolName === "AskUserQuestion") {
     return answerDialog(input, rules);
   }
-  if (ALLOWED_TOOLS.has(toolName)) {
+  if (ALLOWED_TOOLS.has(toolName) || extraTools.includes(toolName)) {
     return { behavior: "allow", updatedInput: input };
   }
   const fileTool = FILE_TOOLS.get(toolName);
@@ -104,10 +106,6 @@ function chooseOption(question: unknown, rules: HostRule[]): string | undefined 
     )
     .find((label) => label !== undefined);
   return named ?? labels[0];
-}
-
-function asFields(value: unknown): Fields {
-  return typeof value === "object" && value !== null ? (value as Fields) : {};
 }
 
 /** Whether a path stays inside the repo and isn't protected, however it's written. */
@@ -164,63 +162,25 @@ const DECIDE_TOOL = {
   },
 };
 
-type Outcome = { result: unknown } | { error: { code: number; message: string } };
-
-function handle(method: unknown, params: Fields, rules: HostRule[], repo: string): Outcome {
-  const { protocolVersion, arguments: call } = params;
-  switch (method) {
-    case "initialize":
-      return {
-        result: {
-          protocolVersion,
-          capabilities: { tools: {} },
-          serverInfo: { name: "lab", version: "1" },
-        },
-      };
-    case "ping":
-      return { result: {} };
-    case "tools/list":
-      return { result: { tools: [DECIDE_TOOL] } };
-    case "tools/call": {
-      const { tool_name: toolName, input } = asFields(call);
-      const decision = answerRequest(String(toolName), input, rules, repo);
-      return { result: { content: [{ type: "text", text: JSON.stringify(decision) }] } };
-    }
-    default:
-      return { error: { code: -32601, message: `unknown method: ${method}` } };
-  }
-}
-
-function readMessage(line: string): Fields | undefined {
-  try {
-    return asFields(JSON.parse(line));
-  } catch {
-    return undefined;
-  }
-}
-
-function send(id: unknown, outcome: Outcome): void {
-  console.log(JSON.stringify({ jsonrpc: "2.0", id, ...outcome }));
-}
-
-/** Serves until its input closes. The rules' file and the repo come from the environment. */
-async function serve(): Promise<void> {
-  const { TAD_LAB_ANSWERS: answers, TAD_LAB_REPO: repo } = process.env;
+/** Serves until its input closes. Everything it goes by comes from the environment. */
+async function run(): Promise<void> {
+  const { TAD_LAB_ANSWERS: answers, TAD_LAB_REPO: repo, TAD_LAB_TOOLS: extra } = process.env;
   if (!answers || !repo) {
     throw new Error("TAD_LAB_ANSWERS and TAD_LAB_REPO have to be set");
   }
   const rules: HostRule[] = JSON.parse(readFileSync(answers, "utf8"));
-  for await (const line of createInterface({ input: process.stdin })) {
-    const message = readMessage(line);
-    const { id, method, params } = message ?? { id: null };
-    if (!message) {
-      send(id, { error: { code: -32700, message: "not JSON" } });
-    } else if (id !== undefined) {
-      send(id, handle(method, asFields(params), rules, repo));
-    }
-  }
+  const extraTools = extra ? extra.split(",") : [];
+  await serve({
+    name: "lab",
+    tools: [DECIDE_TOOL],
+    call: (_, call) => {
+      const { tool_name: toolName, input } = asFields(call);
+      const decision = answerRequest(String(toolName), input, rules, repo, extraTools);
+      return { content: [{ type: "text", text: JSON.stringify(decision) }] };
+    },
+  });
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
-  await serve();
+  await run();
 }

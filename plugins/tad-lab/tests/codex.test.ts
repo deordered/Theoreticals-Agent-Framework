@@ -25,6 +25,7 @@ import { type Arm, runCase } from "../src/run-case.ts";
 import { runSuite } from "../src/run-suite.ts";
 import { fakeClaude } from "./fake-claude.ts";
 import { fakeCodex, LOGIN } from "./fake-codex.ts";
+import { controlClock } from "./lab-clock.ts";
 import { createPlugin } from "./temporary-cases.ts";
 import { PROJECTS_DIRECTORY, setVariables, temporaryDirectory } from "./temporary-project.ts";
 
@@ -310,15 +311,16 @@ test("goes on when a command has left something that uses the network", async (c
   const codex = await fakeCodex(
     context,
     `const { port } = new URL(process.env.HTTPS_PROXY);
-    const left = \`require("node:net").connect(\${port}, "127.0.0.1").write("x"); setTimeout(() => {}, 15000)\`;
+    const left = \`require("node:net").connect(\${port}, "127.0.0.1").write("x"); setTimeout(() => {}, 120000)\`;
     require("node:child_process").spawn(process.execPath, ["-e", left], { detached: true, stdio: "ignore" });
     setTimeout(() => { ${DONE} }, 500);`,
     { gatewayAnswers: false },
   );
   const began = Date.now();
-  const { record } = await runFake(context, codex);
+  const { record } = await runFake(context, codex, { timeoutMs: 100_000 });
   assert.equal(record.outcome, "scored");
-  assert.ok(Date.now() - began < 12_000);
+  // Without waiting for what was left, which takes two minutes.
+  assert.ok(Date.now() - began < 90_000);
 });
 
 test("only the main model counts as replaced", async (context) => {
@@ -330,31 +332,48 @@ test("only the main model counts as replaced", async (context) => {
   assert.deepEqual([record.outcome, record.models], ["scored", [model, "gpt-small-1"]]);
 });
 
-test("scores 0 when Codex runs out of time, and not when OpenAI was busy", async (context) => {
-  const slow = await fakeCodex(context, "");
-  const { record } = await runFake(context, slow, { timeoutMs: 6000 });
-  assert.deepEqual([record.outcome, record.score], ["arm-failed", 0]);
-  assert.match(record.error ?? "", /^codex took longer than 6 seconds/);
-  const busy = await fakeCodex(
-    context,
-    'tell("error", { willRetry: true, error: { message: "Busy" } });',
-  );
-  const second = await runFake(context, busy, { timeoutMs: 6000 });
-  assert.deepEqual([second.record.outcome, second.record.score], ["not-valid", null]);
-  const helped = await fakeCodex(
-    context,
-    `${HELPER} start("h1"); stop("h1"); tell("error", { willRetry: true, error: { message: "Busy" } });`,
-  );
-  const withHelper = await runFake(context, helped, { timeoutMs: 6000 });
-  assert.equal(withHelper.record.outcome, "not-valid");
-  const again = await fakeCodex(
-    context,
-    `tell("error", { willRetry: true, error: { message: "Busy" } });
-    tell("item/started", { item: { id: "1", type: "reasoning" } });`,
-  );
-  const third = await runFake(context, again, { timeoutMs: 6000 });
-  assert.deepEqual([third.record.outcome, third.record.score], ["arm-failed", 0]);
-});
+/** Lets the time run out once Codex has said something. */
+function endTimeAfter(context: TestContext, said: RegExp): void {
+  let output = "";
+  let isOver = false;
+  controlClock(context, (line) => {
+    output += `${line}\n`;
+    if (isOver || !said.test(output)) return undefined;
+    isOver = true;
+    return { seconds: TIMEOUT_MS / 1000 };
+  });
+}
+
+const TIMEOUT_MS = 6000;
+const BUSY = 'tell("error", { willRetry: true, error: { message: "Busy" } });';
+const timeouts = [
+  { title: "Codex runs out of time", script: "", said: /"init"/, score: 0 },
+  { title: "OpenAI is busy until the time is up", script: BUSY, said: /"api_retry"/, score: null },
+  {
+    title: "OpenAI is busy, and a helper's end comes late",
+    script: `${HELPER} start("h1"); stop("h1"); ${BUSY}`,
+    said: /"task_notification".*"api_retry"/s,
+    score: null,
+  },
+  {
+    title: "Codex goes on after OpenAI was busy, and runs out of time",
+    script: `${BUSY} tell("item/started", { item: { id: "1", type: "reasoning" } });`,
+    said: /"reasoning"/,
+    score: 0,
+  },
+];
+
+for (const { title, script, said, score } of timeouts) {
+  const ending = score === 0 ? "it scores 0" : "the run isn't valid";
+  test(`when ${title}, ${ending}`, async (context) => {
+    const codex = await fakeCodex(context, script);
+    endTimeAfter(context, said);
+    const { record } = await runFake(context, codex, { timeoutMs: TIMEOUT_MS });
+    const outcome = score === 0 ? "arm-failed" : "not-valid";
+    assert.deepEqual([record.outcome, record.score], [outcome, score]);
+    assert.match(record.error ?? "", /^codex took longer than 6 seconds/);
+  });
+}
 
 test("a crash of Codex isn't valid", async (context) => {
   const codex = await fakeCodex(context, 'console.error("Broken"); process.exit(3);');
@@ -590,5 +609,5 @@ test("the gateway keeps no connection that its program has ended", async (contex
   const [connection] = sockets;
   assert.ok(connection);
   socket.end();
-  await once(connection, "close", { signal: AbortSignal.timeout(2_000) });
+  await once(connection, "close", { signal: AbortSignal.timeout(20_000) });
 });

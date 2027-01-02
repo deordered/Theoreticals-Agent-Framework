@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { runInSandbox } from "../src/sandbox.ts";
+import { controlClock, hearReady } from "./lab-clock.ts";
 import { setVariables, temporaryDirectory } from "./temporary-project.ts";
 
 test("returns a command's exit code and output", async (context) => {
@@ -105,8 +106,8 @@ test("passes on only the variables it's given, and TMPDIR", async (context) => {
 
 test("stops a command that takes too long, and says so", async (context) => {
   const repo = temporaryDirectory(context);
-  // The sandbox has to start within this time too, also on a busy computer.
-  const result = await runInSandbox(repo, "sleep 30", {}, { timeoutMs: 3000 });
+  controlClock(context, hearReady(3));
+  const result = await runInSandbox(repo, "echo ready; sleep 30", {}, { timeoutMs: 3000 });
   assert.equal(result.timedOut, true);
 });
 

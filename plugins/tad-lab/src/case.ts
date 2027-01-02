@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { listNeededFiles } from "./needed-files.ts";
+import { listThreads, type OtherSession } from "./session-server.ts";
 
 export const PROJECTS = ["ts-shop", "py-ledger"] as const;
 export const PROJECTS_DIRECTORY = join(import.meta.dirname, "../projects");
@@ -23,7 +24,17 @@ export type Check =
   | { kind: "command"; run: string }
   /** A question a model answers with yes or no. `passes` is the answer that passes the check. */
   | { kind: "judged"; sees: Evidence; question: string; passes: Answer }
-  | { kind: "questions-at-most"; count: number };
+  | { kind: "questions-at-most"; count: number }
+  /**
+   * How many messages were sent to one of the case's sessions. `matches` is a regular expression
+   * that every one of them must match.
+   */
+  | { kind: "messages"; to: string; atLeast?: number; atMost?: number; matches?: string }
+  /** Whether a regular expression is found in any final reply, and whether finding it passes. */
+  | { kind: "reply"; pattern: string; passes: Answer };
+
+/** For a reply, which can have many lines and any character. */
+export const REPLY_FLAGS = "mu";
 
 export type LabCase = {
   /** The full path of the case's folder, which is a copy while a suite runs. */
@@ -52,6 +63,11 @@ export type LabCase = {
   whenAsked: string | null;
   /** For each message. */
   maxTurns: number;
+  /**
+   * Other sessions, which Claude can list and message. Nothing real is reached.
+   * Without them, there is no tool for that.
+   */
+  sessions?: OtherSession[];
   checks: (Check | { anyOf: Check[] })[];
 };
 
@@ -141,8 +157,10 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
     "answers",
     "whenAsked",
     "maxTurns",
+    "sessions",
     "checks",
   ]);
+  const sessions = fields.sessions.value === undefined ? [] : readSessions(fields.sessions);
   return {
     name: readText(fields.name),
     project: readChoice(fields.project, PROJECTS),
@@ -155,8 +173,25 @@ function parseCase(value: unknown): Omit<LabCase, "directory" | "source" | "proj
     answers: readList(fields.answers).map(readAnswer),
     whenAsked: fields.whenAsked.value === undefined ? null : readText(fields.whenAsked),
     maxTurns: readWholeNumber(fields.maxTurns, 1),
-    checks: readFilledList(fields.checks).map(readCheckOrGroup),
+    ...(sessions.length > 0 && { sessions }),
+    checks: readFilledList(fields.checks).map((check) => readCheckOrGroup(check, sessions)),
   };
+}
+
+function readSessions(field: Field): OtherSession[] {
+  const titles: string[] = [];
+  return readFilledList(field).map((item) => {
+    const session = typeof item.value === "string" ? readText(item) : readSessionWithModel(item);
+    const title = typeof session === "string" ? session : session.title;
+    if (titles.includes(title)) refuse(item, "must be another name");
+    titles.push(title);
+    return session;
+  });
+}
+
+function readSessionWithModel(field: Field): OtherSession {
+  const { title, model } = readFields(field, ["title", "model"]);
+  return { title: readText(title), model: readText(model) };
 }
 
 function readAnswer(field: Field): AnswerRule {
@@ -164,15 +199,15 @@ function readAnswer(field: Field): AnswerRule {
   return { question: readPattern(question), choose: readPattern(choose) };
 }
 
-function readCheckOrGroup(field: Field): LabCase["checks"][number] {
+function readCheckOrGroup(field: Field, sessions: OtherSession[]): LabCase["checks"][number] {
   if (child(field, "anyOf").value === undefined) {
-    return readCheck(field);
+    return readCheck(field, sessions);
   }
   const { anyOf } = readFields(field, ["anyOf"]);
-  return { anyOf: readFilledList(anyOf).map(readCheck) };
+  return { anyOf: readFilledList(anyOf).map((check) => readCheck(check, sessions)) };
 }
 
-function readCheck(field: Field): Check {
+function readCheck(field: Field, sessions: OtherSession[]): Check {
   const kind = child(field, "kind");
   switch (kind.value) {
     case "command":
@@ -191,9 +226,38 @@ function readCheck(field: Field): Check {
         kind: kind.value,
         count: readWholeNumber(readFields(field, ["kind", "count"]).count, 0),
       };
+    case "messages":
+      return readMessagesCheck(field, sessions);
+    case "reply": {
+      const fields = readFields(field, ["kind", "pattern", "passes"]);
+      return {
+        kind: kind.value,
+        pattern: readPattern(fields.pattern, REPLY_FLAGS),
+        passes: readChoice(fields.passes, ANSWERS),
+      };
+    }
     default:
       return refuse(kind, "must be a known kind of check");
   }
+}
+
+function readMessagesCheck(field: Field, sessions: OtherSession[]): Check {
+  const fields = readFields(field, ["kind", "to", "atLeast", "atMost", "matches"]);
+  const { atLeast, atMost, matches } = fields;
+  const to = readText(fields.to);
+  if (!listThreads(sessions).some(({ title }) => title === to))
+    refuse(fields.to, "must be one of the case's sessions");
+  if (atLeast.value === undefined && atMost.value === undefined) {
+    refuse(field, "needs atLeast or atMost");
+  }
+  const fewest = atLeast.value === undefined ? undefined : readWholeNumber(atLeast, 0);
+  return {
+    kind: "messages",
+    to,
+    ...(fewest !== undefined && { atLeast: fewest }),
+    ...(atMost.value !== undefined && { atMost: readWholeNumber(atMost, fewest ?? 0) }),
+    ...(matches.value !== undefined && { matches: readPattern(matches) }),
+  };
 }
 
 function readChoice<Choice extends string>(field: Field, choices: readonly Choice[]): Choice {
@@ -201,10 +265,10 @@ function readChoice<Choice extends string>(field: Field, choices: readonly Choic
   return choice ?? refuse(field, `must be one of ${choices.join(", ")}`);
 }
 
-function readPattern(field: Field): string {
+function readPattern(field: Field, flags = ""): string {
   const pattern = readText(field);
   try {
-    new RegExp(pattern);
+    new RegExp(pattern, flags);
   } catch {
     refuse(field, "must be a valid regular expression");
   }

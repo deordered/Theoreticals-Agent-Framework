@@ -27,9 +27,9 @@ Only changes that can do lasting harm wait for a review: those that move money, 
 - **Answer first.** You get the tested answer before the review, which runs in the background.
 - **Careful where it counts.** Claude doesn't commit such a change, deploy it or use it on real data before a review and your yes.
 - **Checked.** Once you've set it up, Claude can't commit code by mistake that didn't pass your repo's own checks.
-- **Always clear.** Each change ends with one table: what's running, what comes next, what's done, and whose turn it is.
+- **Always clear.** Each change ends with one table: what's running, what comes next, what's done, and who each task belongs to.
 
-The price: TAD is slower than plain Claude and costs about three times as much. [Our results](#results) say how much, and which of our own limits it misses.
+The price: TAD is slower than plain Claude and costs about three and a half times as much. [Our results](#results) say how much, and which of our own limits it misses.
 
 It's an alternative to workflow plugins such as [Superpowers](https://github.com/obra/superpowers), not an add-on.
 
@@ -129,10 +129,10 @@ The answer ends like this:
 
 > The empty cart now shows $0.00, and a new test covers it.
 >
-> | Status | Task | Whose turn |
+> | Status | Task | Owner |
 > |---|---|---|
 > | Next | Bring it into `main`: `git switch main && git merge empty-cart-total` | You |
-> | Done | Empty cart shows $0.00: committed on `empty-cart-total`; checked, not reviewed | – |
+> | Done | Empty cart shows $0.00: committed on `empty-cart-total`; checked, not reviewed | Claude |
 
 On your default branch, Claude makes a new branch first, unless you ask it to stay. With the guard on, that needs [`allowDefaultBranch`](#settings). Merging is up to you.
 
@@ -146,11 +146,12 @@ You get the tested answer first, while the review runs:
 
 > The limit is now 10, and the tests pass. The risk: someone guessing a password gets seven more tries. It isn't committed yet.
 >
-> | Status | Task | Whose turn |
+> | Status | Task | Owner |
 > |---|---|---|
-> | Now | Sign-in limit of 10: not committed, review running | Reviewer |
+> | Now | Review of the sign-in limit | Opus (reviewer) |
 > | Next | Repair what the review finds | Claude |
 > | Next | Decide whether to commit | You |
+> | Done | Sign-in limit of 10: not committed, review running | Claude |
 
 When the review is in, Claude triggers each fault it names. It repairs what it could trigger and has the repair reviewed, or recommends fixing it first. After that, it repairs only lasting harm and what a repair broke, at most three rounds. Then it asks whether to commit, and names what it found and what it left.
 
@@ -167,11 +168,32 @@ Without "and commit", no review starts yet, and Claude names the risk. Once you 
 | Bigger work | A plan first, then a task per step, and one review at the end |
 | Half-done work | Tests what's called done, repairs that first, finishes the rest, and ticks it off in the plan's own file |
 
+- Every row of the table names its owner: you, Claude, a helper with its model, or another session by its name. The tasks in Claude Code's own task list have owners too, and name the reviewer while a review runs.
 - Type `/tad:start-work` alone to go on with what's half done. Only you can start the command.
 - For bigger work, TAD writes one plan in `docs/plans/`, for an agent that knows nothing else. Small changes get no file.
 - Your efficient model builds planned work, and your strongest one reviews. In Claude Code, that's Sonnet and Opus. Say so if you want another builder.
-- Your `CLAUDE.md`, or `AGENTS.md` in Codex, wins over TAD's rules. But no file can approve pushing, deploying, deleting or work outside the repo. Only you can.
+- Your `CLAUDE.md`, or `AGENTS.md` in Codex, wins over TAD's rules. But no file can approve pushing, deploying, deleting or work outside the repo. Only you can. There's one exception: a report may be copied into the folder that [your own rules](#other-sessions) name.
 - TAD also finishes what another workflow left, in that plan's own file. We tried it with Superpowers and Spec Kit, not yet with OpenSpec. If the other plugin is still on, TAD's rules come first.
+
+## Other sessions
+
+Do you have several sessions open, such as one for your app and one for its API? When a change matters to another one, TAD writes it a report and sends a short message with the report's path. You can ask for it, as in "let the session Orders API know".
+
+- **The report** starts with its conclusion, then gives context, evidence, impact, numbered requests and how each claim was checked. If your repo has its own form or folder for reports, TAD uses those. Otherwise the report goes to `docs/reports/`.
+- **You decide who gets one.** TAD asks you first. Its question shows who gets the message, with which model if your app says so, the whole message, and what the report holds. When only a file in the repo wants it sent, TAD recommends not to. It doesn't ask for a partner that your own `~/.claude/CLAUDE.md` allows, or when you've just told it to write to that session. If that session runs another company's model, it asks anyway.
+- **A message is never your yes.** It starts with the session's name and "not from the user". A session that works with TAD treats it as a request to weigh.
+- The table names the other session as the owner of what you're waiting for.
+- If you say no, the report stays in your repo, uncommitted. Delete it if you don't need it.
+
+To allow a partner for good, write it in `~/.claude/CLAUDE.md`, for example: "You may write to the session Orders API without asking, and copy reports to `~/orders-api/docs/from-frontend/`."
+
+| Where | How messages travel |
+|---|---|
+| T3 Code | Between its threads. We tried it between two with Claude, not with other models |
+| Claude Code elsewhere | Between your own sessions. We tried it on one computer |
+| No such tools | You get the report and its path |
+
+We haven't tried a partner allowed this way yet, nor the copy into its folder. In Codex, TAD has the same rules, but we haven't tried them there either.
 
 ## Settings
 
@@ -185,11 +207,35 @@ In Claude Code with git 2.54 or later, git reminds Claude of that when it commit
 
 | Setting | What it's for |
 |---|---|
-| `checks` | Commands that must pass, in order. Required |
+| `checks` | Commands that must pass, in order. Required. [Slow ones](#slow-checks) can have more |
 | `documents` | Files that need no checks. Without it: `["**/*.md", "docs/**"]` |
 | `allowDefaultBranch` | `true` lets Claude commit on your default branch. Without it: `false` |
 
 Never put secrets in this file. **Without it, no commit is guarded.** Claude still runs your repo's checks, but nothing enforces that.
+
+### Slow checks
+
+A check can also say which files it reads and how long it may take:
+
+```json
+{
+  "checks": [
+    "npm run lint",
+    { "run": "npm run test:browser", "files": ["src/**", "tests/**", "package-lock.json"], "minutes": 20 }
+  ]
+}
+```
+
+| Part | What it does |
+|---|---|
+| `run` | The command. Required |
+| `files` | The check is skipped while these files are exactly as it last passed them. TAD says so each time. Files that git ignores don't count |
+| `minutes` | After this time, the check ends with the programs it started, and counts as failed. Only a program that detaches itself goes on. Without it, there's no limit |
+
+- **List everything the check reads,** such as its settings and your lockfile. A skipped check can't find a fault in a file you left out, or after an update of Node.
+- If a pattern matches no file, or one of the files is a link, TAD never skips the check and says why.
+- `tad check --all` runs every check.
+- **Everyone who works in the repo needs TAD 0.3.0 first.** An older one refuses this form, and with it every commit.
 
 ## The commit guard and its limits
 
@@ -206,7 +252,7 @@ The guard stops mistakes, not intent:
 
 Before a change, Claude also runs its new test with `tad fails <command>`: a test that passes already proves nothing.
 
-Claude Code may ask you before it runs either. In a repo you trust, you can always allow `Bash(tad check)`: it runs the commands in `.claude/tad.json`, also after that file changes. Claude Code may still ask when other commands run beside it. Don't always allow `tad fails`: it runs any command it's given.
+Claude Code may ask you before it runs either. In a repo you trust, you can always allow `Bash(tad check)`: it runs the commands in `.claude/tad.json`, also after that file changes. Claude Code may still ask when other commands run beside it. You can always allow `tad report` too: it only prints. Don't always allow `tad fails`: it runs any command it's given.
 
 ## What isn't reviewed
 
@@ -216,20 +262,20 @@ A small change without lasting harm is tested, not reviewed, and so is a price o
 
 These are for Claude Code. [Codex has its own page](docs/lab/tad-0.2.0-codex.md).
 
-**TAD 0.1.4 misses both of our speed limits, and costs about three times as much as plain Claude.** Its rules for Claude Code are the same in 0.2.0. We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Five tasks ran three times per side, two once.
+**TAD 0.3.0 misses one of our two speed limits, and costs about three and a half times as much as plain Claude.** We tested seven tasks in small invented projects, with TAD and with plain Claude, on the same day. Each ran three times per side.
 
 | | Plain Claude | TAD |
 |---|---|---|
-| Runs with full marks | 14 of 17 | 14 of 17 |
-| Middle time until the answer | 12.3 s | 19.8 s |
-| Middle time for all work, with reviews | 12.3 s | 84.9 s |
-| Average cost per task | $0.16 | $0.52 |
+| Runs with full marks | 18 of 21 | 18 of 21 |
+| Middle time until the answer | 16.5 s | 21.7 s |
+| Middle time for all work, with reviews | 16.5 s | 75.9 s |
+| Average cost per task | $0.16 | $0.57 |
 
-Compared task by task, the middle one took 1.61 times as long with TAD. Our limit is 1.25. A small discount took twice as long. So few runs show large differences only.
+Compared task by task, the middle one took 1.44 times as long with TAD. Our limit is 1.25. So few runs show large differences only.
 
-We also planted 45 faults in finished changes, and TAD's reviewer found each one every time. In all three long sessions, it reported the crash that our test looks for, and TAD repaired it. With 0.1.3, it often kept quiet about that one. It still leaves some crashes out. We don't claim that TAD gives better code or is faster than Superpowers.
+In 0.1.4, we also planted 45 faults in finished changes, and TAD's reviewer, whose text is still the same, found each one every time. It still leaves out some crashes that it sees. We don't claim that TAD gives better code or is faster than Superpowers.
 
-[All results](docs/lab/tad-0.1.4.md), those of [0.1.3](docs/lab/tad-0.1.3.md), [0.1.2](docs/lab/tad-0.1.2.md), [0.1.1](docs/lab/tad-0.1.1.md) and [0.1.0](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
+[All results](docs/lab/tad-0.3.0.md), those of [0.1.4](docs/lab/tad-0.1.4.md), [0.1.3](docs/lab/tad-0.1.3.md), [0.1.2](docs/lab/tad-0.1.2.md), [0.1.1](docs/lab/tad-0.1.1.md) and [0.1.0](docs/lab/tad-0.1.0.md), and [earlier tests of plain Claude](docs/lab).
 
 TAD Lab made these numbers. Use it on TAD or on [your own plugin](plugins/tad-lab/README.md). It runs on Linux and WSL2.
 
@@ -252,7 +298,7 @@ codex plugin marketplace remove tad
 
 ## Good to know
 
-TAD itself sends nothing anywhere, with one exception that needs your yes: [Claude as reviewer in Codex](#claude-as-reviewer). [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
+TAD itself sends nothing to us or anyone else. Two things leave a session, both only if you allow it: messages to your [other sessions](#other-sessions), and your code when [Claude reviews in Codex](#claude-as-reviewer). [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [work by others](THIRD-PARTY.md).
 
 ## About Theoreticals
 

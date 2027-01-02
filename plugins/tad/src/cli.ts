@@ -17,18 +17,22 @@ import {
   PASSED_IN_SANDBOX,
 } from "./codex-advice.ts";
 import { canRecord, findRoot, isNeverWanted } from "./git.ts";
+import { describeReport } from "./report.ts";
 import { runCommand } from "./run-command.ts";
 import { loadSettings, SETTINGS_FILE, type Settings } from "./settings.ts";
 
-const USAGE = `Usage: tad check
+const USAGE = `Usage: tad check [--all]
        tad fails <command>
        tad look
+       tad report <topic>
        tad reviewer
        tad reviewer claude [<commit>] < <brief>
 
 check runs the checks in ${SETTINGS_FILE} and records that exactly these files passed.
+It skips a check whose files are as it last passed them. check --all runs every check.
 fails runs a new test before the change. It exits with 0 only if the test fails.
 look shows where the repo stands, and reviewer what a reviewer has to do. Codex needs these two.
+report prints how to write a report for another session and send it. It writes and sends nothing.
 reviewer claude has Claude Code review the change there, or all after a commit. Your code then goes
 to Anthropic.`;
 
@@ -48,9 +52,19 @@ const isInCodex = TAD_APP === "codex";
 export function main([name, ...args]: string[]): number {
   const [program, ...programArgs] = args;
   try {
-    if (name === "check" && program === undefined) return check(process.cwd());
+    const runsAll = program === "--all" && programArgs.length === 0;
+    if (name === "check" && (program === undefined || runsAll)) {
+      return check(process.cwd(), runsAll);
+    }
     if (name === "fails" && program !== undefined) return fails(program, programArgs);
     if (name === "look" && program === undefined) return look();
+    if (name === "report") {
+      const text = describeReport(process.cwd(), args.join(" "), new Date(), isInCodex);
+      if (text !== null) {
+        console.log(text);
+        return 0;
+      }
+    }
     if (name === "reviewer" && program === undefined) return reviewer();
     if (name === "reviewer" && program === "claude" && programArgs.length < 2) {
       return claude(programArgs[0]);
@@ -138,7 +152,7 @@ function fails(program: string, args: string[]): number {
   return 0;
 }
 
-function check(folder: string): number {
+function check(folder: string, runsAll: boolean): number {
   const root = findRoot(folder);
   if (root === null) throw new Error(`${folder} isn't in a git repo`);
   const settings = loadSettings(root);
@@ -152,7 +166,7 @@ with the commands that have to pass before a commit, such as:
 
 { "checks": ["npm test"] }`);
   }
-  const result = tryChecks(root, settings);
+  const result = tryChecks(root, settings, runsAll);
   if (result === null) return 0;
   const { passed, failedCheck, changedFiles } = result;
   if (passed) {
@@ -178,9 +192,9 @@ If a check writes these files every time, let git ignore them or take that check
 }
 
 /** Null when all passed in Codex's sandbox, where nothing can be recorded. */
-function tryChecks(root: string, settings: Settings): CheckResult | null {
+function tryChecks(root: string, settings: Settings, runsAll: boolean): CheckResult | null {
   try {
-    return runChecks(root, settings);
+    return runChecks(root, settings, console.log, runsAll);
   } catch (error) {
     if (!(error instanceof UnrecordedPass && isInSandbox(root))) throw error;
     console.log(PASSED_IN_SANDBOX);

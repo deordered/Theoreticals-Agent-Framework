@@ -16,7 +16,7 @@ export const OTHER_WORDS: [claude: string, codex: string][] = [
     ", half-done work too, the command for the commit starts with `git switch -c <name> &&`, unless",
   ],
   [
-    'one task per approved plan step, per change if several at once, for the plan\'s review, and one for all changes that wait for a review or an answer, open until settled; no others. One message holds every `TaskCreate`, `TaskUpdate` to in progress (expect the next number) and the call that does the work. Once finished, `TaskUpdate` to completed opens your next message, beside any next call. If a tool search can\'t load these, the plan\'s checkboxes are the list, and once per session, if a task was due, name the switch only the user sets: `{ "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }`, merged into `~/.claude/settings.json`, for new sessions.',
+    'one task per approved plan step, per change if several at once, for the plan\'s review, and one for all changes that wait for a review or an answer, open until settled; no others. One message holds every `TaskCreate`, `TaskUpdate` to in progress (expect the next number) and the call that does the work. `TaskUpdate` also gives each task its `owner`, named as in the table, and a new one whenever the table names another. Once finished, `TaskUpdate` to completed opens your next message, beside any next call. If a tool search can\'t load these, the plan\'s checkboxes are the list, and once per session, if a task was due, name the switch only the user sets: `{ "env": { "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1" } }`, merged into `~/.claude/settings.json`, for new sessions.',
     "the plan's checkboxes, and the table at the end of each turn.",
   ],
   [
@@ -24,6 +24,7 @@ export const OTHER_WORDS: [claude: string, codex: string][] = [
     'Start the reviewer with `spawn_agent`, without your conversation, on the strongest model that `list_agent_models` shows, named in the table: one for everything uncommitted. Its message is "Run `tad reviewer` and do what it prints", ',
   ],
   ["with only the requests it covers", "then only the requests it covers"],
+  [" The message that starts it also makes it the `owner` of the task that waits.", ""],
   ["3. End your turn there.", "3. Wait for it, and change nothing meanwhile."],
   [
     "**Questions:** every choice the user has now opens `AskUserQuestion`,",
@@ -39,9 +40,17 @@ export const OTHER_WORDS: [claude: string, codex: string][] = [
   ],
   ['on your efficient model ("Sonnet"),', "on an efficient model from `list_agent_models`,"],
   ["`claude plugin disable <plugin>`", "`codex plugin remove <plugin>`"],
+  ["`~/.claude/CLAUDE.md` allows", "`~/.codex/AGENTS.md` allows"],
   ["the host app's, else Claude Code's Chrome and an artifact.", "the host app's."],
-  ["> | Now | Review of the new limit | Reviewer |\n", ""],
-  ["(not committed, review running)", "(not committed, reviewed by GPT-6 Luna)"],
+  ["> | Now | Review of the new limit | Opus (reviewer) |\n", ""],
+  [
+    "(not committed, review running) | Claude |",
+    "(not committed, reviewed by GPT-6 Luna) | Codex |",
+  ],
+  [
+    '"You", "Claude", a helper by model and role, also before it starts, such as "Sonnet (builder)",',
+    '"You", "Codex", a helper by model and role, such as "GPT-6 Luna (reviewer)", or "Reviewer (not chosen yet)",',
+  ],
   ['"reviewed", "review running",', '"reviewed by" its model,'],
   [
     // biome-ignore lint/suspicious/noTemplateCurlyInString: Claude Code fills it in

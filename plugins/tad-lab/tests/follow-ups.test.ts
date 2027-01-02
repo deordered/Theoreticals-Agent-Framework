@@ -9,6 +9,7 @@ import type { StreamEvent } from "../src/claude.ts";
 import { fingerprintCase } from "../src/fingerprint.ts";
 import { runCase } from "../src/run-case.ts";
 import { type FakeOptions, fakeClaude } from "./fake-claude.ts";
+import { controlClock } from "./lab-clock.ts";
 import { type CaseFiles, createCases } from "./temporary-cases.ts";
 import { temporaryDirectory } from "./temporary-project.ts";
 
@@ -171,12 +172,13 @@ for (const { title, script, outcome, error } of [
   },
   {
     title: "a time limit",
-    script: 'finish("Done."); nextMessage(); setInterval(() => {}, 1000);',
+    script: 'finish("Done."); nextMessage(); hang(5);',
     outcome: "arm-failed",
     error: /took longer than 5 seconds for one request/,
   },
 ]) {
   test(`${title} after a follow-up ends the run`, async (context) => {
+    controlClock(context);
     const script_ = `${script}\nif (nextMessage() !== null) finish("Went on.");`;
     const { record, replies } = await runFake(context, script_, { timeoutMs: 5000 });
     assert.equal(record.outcome, outcome);
@@ -219,21 +221,16 @@ test("a request that hangs ends the run after 20 minutes", async (context) => {
   assert.match(record.error ?? "none", /longer than 1200 seconds for one request/);
 });
 
-const workFor = (seconds: number) =>
-  `require("node:child_process").spawnSync("sleep", ["${seconds}"]);`;
-/** Twice this is more than the limit of 5 seconds. Once leaves 2 for a slow start. */
-const WORKS = workFor(3);
-
 test("each request has the whole time limit", async (context) => {
-  const script = `do { ${WORKS} finish("Done."); } while (nextMessage() !== null);`;
+  controlClock(context);
+  const script = 'do { work(3); finish("Done."); } while (nextMessage() !== null);';
   const { record } = await runFake(context, script, { timeoutMs: 5000 });
   assert.equal(record.error, null);
 });
 
 test("an answer to a question gives a request no new time", async (context) => {
-  // The second time has at most 1 second left and needs 4. On a busy computer Lab can notice late
-  // that the time is up, and an answer that's there by then would count.
-  const script = `${workFor(4)} finish("Sure?"); nextMessage(); ${workFor(4)} finish("Done.");`;
+  controlClock(context);
+  const script = 'work(3); finish("Sure?"); nextMessage(); work(3); finish("Done.");';
   const options = { files: { followUps: [] }, waiting: JUDGES_QUESTIONS, timeoutMs: 5000 };
   const { record } = await runFake(context, script, options);
   assert.equal(record.outcome, "arm-failed");
@@ -279,16 +276,14 @@ test("a turn about background work isn't the answer to the next request", async 
 test("times an answer that Claude gave in a turn about background work", async (context) => {
   const script = `${TIMED} answer(10, 10); nextMessage();
     answer(20, 40, { origin: { kind: "task-notification" }, user_message_uuids: [messageUuid] });`;
-  const { record } = await runFake(context, script, {
-    files: { followUps: ["Add a plate"] },
-    timeoutMs: 5000,
-  });
+  const { record } = await runFake(context, script, { files: { followUps: ["Add a plate"] } });
   assert.equal(record.answerSeconds, 30);
   assert.equal(record.seconds, 30);
 });
 
 test("the times end with the work, not when Claude Code is stopped after it", async (context) => {
-  const script = `${TIMED} failWhenStopped(); answer(10, 10); setInterval(() => {}, 1000);`;
+  controlClock(context);
+  const script = `${TIMED} failWhenStopped(); answer(10, 10); nextMessage(); hang(4);`;
   const { record } = await runFake(context, script, { files: { followUps: [] }, timeoutMs: 4000 });
   assert.equal(record.outcome, "scored");
   assert.equal(record.answerSeconds, 10);
@@ -310,8 +305,8 @@ const unfinished = [
 
 for (const { title, script } of unfinished) {
   test(`leaves the times out when the run is stopped during ${title}`, async (context) => {
-    const stuck = `${script} setInterval(() => {}, 1000);`;
-    const { record } = await runFake(context, stuck, { timeoutMs: 5000 });
+    controlClock(context);
+    const { record } = await runFake(context, `${script} hang(5);`, { timeoutMs: 5000 });
     assert.equal(record.outcome, "arm-failed");
     assert.equal("answerSeconds" in record, false);
     assert.equal("seconds" in record, false);
@@ -319,14 +314,16 @@ for (const { title, script } of unfinished) {
 }
 
 test("the time that the judge needs doesn't count as Claude's", async (context) => {
-  const waiting = `${WORKS} ${WORKS} finish("no");`;
+  controlClock(context);
+  const waiting = 'work(6); finish("no");';
   const files = { followUps: ["Add a plate"] };
   const { record } = await runFake(context, REPEATS, { files, waiting, timeoutMs: 5000 });
   assert.equal(record.error, null);
 });
 
 test("a Claude that doesn't end by itself is stopped when its time is up", async (context) => {
-  const script = 'finish("Done."); setInterval(() => {}, 1000);';
+  controlClock(context);
+  const script = 'finish("Done."); nextMessage(); hang(5);';
   const options = { files: { followUps: [] }, timeoutMs: 5000 };
   const { record } = await runFake(context, script, options);
   assert.equal(record.outcome, "scored");

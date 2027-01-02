@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findDefaultBranch, tryGit } from "./git.ts";
+import { findDefaultBranch, hasUncommitted, tryGit } from "./git.ts";
 
 /**
  * GPT follows what a command has just said better than what it read at the start. So in Codex, the
@@ -33,11 +33,6 @@ const ASK_TO_GO_ON = ` whether to go ahead with what waited for this review. ${N
 /** What to do with Claude's report. Without an uncommitted change, no commit waits for it. */
 export function describeAfterClaude(root: string): string {
   return AFTER_CLAUDE + (hasUncommitted(root) ? ASK_TO_COMMIT : ASK_TO_GO_ON);
-}
-
-function hasUncommitted(root: string): boolean {
-  const { status, output } = tryGit(root, ["status", "--porcelain", "--untracked-files=all"]);
-  return status !== 0 || output !== "";
 }
 
 export const CLAUDE_FAILED =

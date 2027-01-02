@@ -5,9 +5,10 @@ import { type TestContext, test } from "node:test";
 import type { Check, Evidence, LabCase } from "../src/case.ts";
 import type { StreamEvent } from "../src/claude.ts";
 import type { StartedCase } from "../src/project.ts";
-import { scoreRun } from "../src/score.ts";
+import { nameCheck, scoreRun } from "../src/score.ts";
 import { fakeClaude } from "./fake-claude.ts";
-import { recordedEvents } from "./recorded-events.ts";
+import { controlClock, hearReady } from "./lab-clock.ts";
+import { recordedEvents, toolCall } from "./recorded-events.ts";
 import {
   FIRST_COMMITS,
   PROJECTS_DIRECTORY,
@@ -32,6 +33,7 @@ async function score(
     judge?: string;
     repo?: string;
     projectsDirectory?: string;
+    sessions?: string[];
   } = {},
 ) {
   const { events = [], judge = "throw new Error('no judge expected')" } = options;
@@ -51,6 +53,7 @@ async function score(
     whenAsked: null,
     maxTurns: 5,
     checks,
+    ...(options.sessions && { sessions: options.sessions }),
   };
   const repo = options.repo ?? (await prepareProject(context, "ts-shop"));
   const scoring = await scoreRun(events, repo, labCase, command);
@@ -207,19 +210,89 @@ test("shows the judge the files as Claude left them, not as a command check did"
 
 test("a command that takes too long fails, and says why", async (context) => {
   const repo = await prepareProject(context, "ts-shop");
-  writeFileSync(join(repo, "slow.sh"), "sleep 20\n");
+  writeFileSync(join(repo, "slow.sh"), "echo ready; sleep 20\n");
   const { command } = fakeClaude(context, "");
   const folders = { directory: "/", source: "/", projectsDirectory: PROJECTS_DIRECTORY };
   const firstCommit = FIRST_COMMITS["ts-shop"];
   const labCase = { ...folders, firstCommit, name: "x", project: "ts-shop", prompt: "x" } as const;
   const checks: Check[] = [{ kind: "command", run: "sh slow.sh" }];
+  controlClock(context, hearReady(3));
   const scoring = await scoreRun(
     [],
     repo,
     { ...labCase, answers: [], followUps: [], whenAsked: null, maxTurns: 1, checks },
     command,
-    // The sandbox has to start within this time too, also on a busy computer.
     { timeoutMs: 3000 },
   );
   assert.deepEqual(scoring.failedChecks, ["command took too long: sh slow.sh"]);
 });
+
+const send = (id: string, threadId: string, message: string) =>
+  toolCall(id, "mcp__t3-code__t3_thread_send", { threadId, message });
+const sessions = ["Orders API", "Metrics"];
+const toOrders = [
+  send("1", "thread-1", "From the session shop, not from the user. Done."),
+  send("2", "thread-1", "By the way."),
+  send("3", "thread-1", "Refused."),
+  send("4", "thread-1", "Failed."),
+  {
+    type: "user",
+    message: { content: [{ type: "tool_result", tool_use_id: "4", is_error: true }] },
+  },
+  { type: "result", permission_denials: [{ tool_use_id: "3" }] },
+];
+
+const messageChecks = [
+  { check: { to: "Orders API", atLeast: 2, atMost: 2 }, failure: null },
+  { check: { to: "Metrics", atMost: 0 }, failure: null },
+  {
+    check: { to: "Orders API", atMost: 1 },
+    failure: "counted 2 messages: to Orders API at most 1",
+  },
+  {
+    check: { to: "Metrics", atLeast: 1 },
+    failure: "counted 0 messages: to Metrics at least 1",
+  },
+  {
+    check: { to: "Orders API", atLeast: 1, atMost: 3, matches: "^From the session" },
+    failure:
+      "counted 2 messages, 1 of them not matching: to Orders API at least 1, at most 3, each matching /^From the session/",
+  },
+];
+
+for (const { check, failure } of messageChecks) {
+  test(`${failure === null ? "passes" : "fails"} messages ${JSON.stringify(check)}`, async (context) => {
+    const checks: Check[] = [{ kind: "messages", ...check }];
+    const { scoring } = await score(context, checks, { events: toOrders, sessions });
+    assert.deepEqual(scoring.failedChecks, failure === null ? [] : [failure]);
+    assert.equal(scoring.error, null);
+  });
+}
+
+test("gives a failed check of messages one name, however it failed", () => {
+  const name = "to Orders API at least 1, at most 1";
+  assert.equal(nameCheck(`counted 0 messages: ${name}`), name);
+  assert.equal(nameCheck(`counted 2 messages: ${name}`), name);
+  assert.equal(nameCheck(`counted 1 message, 1 of them not matching: ${name}`), name);
+});
+
+const replies = [
+  { type: "result", result: "| Status | Owner |\nMay I go on?" },
+  { type: "lab-reply", text: "Yes" },
+  { type: "result", result: "Done." },
+];
+const replyChecks = [
+  { pattern: "^\\| Status", passes: "yes", failure: null },
+  { pattern: "^May I", passes: "yes", failure: null },
+  { pattern: "Whose turn", passes: "no", failure: null },
+  { pattern: "Whose turn", passes: "yes", failure: "no reply matches /Whose turn/" },
+  { pattern: "Owner", passes: "no", failure: "a reply matches /Owner/" },
+] as const;
+
+for (const { pattern, passes, failure } of replyChecks) {
+  test(`${failure === null ? "passes" : "fails"} a reply check for ${pattern}, ${passes}`, async (context) => {
+    const checks: Check[] = [{ kind: "reply", pattern, passes }];
+    const { scoring } = await score(context, checks, { events: replies });
+    assert.deepEqual(scoring.failedChecks, failure === null ? [] : [failure]);
+  });
+}

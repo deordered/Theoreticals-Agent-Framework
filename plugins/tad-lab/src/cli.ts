@@ -129,6 +129,11 @@ async function run(args: string[]): Promise<number> {
   const without = readTools(toolNames);
   if (isCodex && without.length > 0) throw new Error("--without only knows Claude Code's tools");
   const originalCases = readCases(directory, caseNames);
+  const withSessions = originalCases.filter(({ sessions }) => sessions !== undefined);
+  if (isCodex && withSessions.length > 0) {
+    const names = withSessions.map(({ name }) => name).join(" and ");
+    throw new Error(`${names} has other sessions, which Lab can't stand in for with --codex`);
+  }
   const originalArms =
     agentName === undefined
       ? addFirstCommand(readArms(armNames, values.plugin), firstCommand, isCodex ? "$" : "/")

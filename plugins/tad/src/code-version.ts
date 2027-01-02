@@ -38,8 +38,10 @@ export function combine(versions: FileVersions): string {
     .digest("hex");
 }
 
-export function readFileVersions(root: string): FileVersions {
-  const list = ["ls-files", "-z", "-t", "--cached", "--others", "--exclude-standard"];
+/** With patterns, only the files that match one of them. */
+export function readFileVersions(root: string, only: string[] = []): FileVersions {
+  const options = ["-z", "-t", "--cached", "--others", "--exclude-standard"];
+  const list = ["ls-files", ...options, "--", ...toPathspecs(only, "glob")];
   const entries = splitNames(runGit(root, list, { encoding: BYTES }));
   const files = new Map(
     entries.map((entry) => [entry.slice("H ".length), entry.startsWith("?")] as const),
@@ -67,7 +69,7 @@ export type Change = {
 
 /** Files that fit one of the patterns in `except` are left out. */
 export function listChanges(root: string, except: string[] = []): Change[] {
-  const patterns = except.map((pattern) => `:(exclude,glob)${pattern}`);
+  const patterns = toPathspecs(except, "exclude,glob");
   const options = ["-z", "--no-renames", "--ignore-submodules=dirty", "--untracked-files=all"];
   const status = ["status", "--porcelain", ...options, "--", ".", ...patterns];
   const lines = splitNames(runGit(root, status, { encoding: BYTES, usesCommitIndex: true }));
@@ -86,6 +88,11 @@ export function listChanges(root: string, except: string[] = []): Change[] {
     const isStale = isStaged && (!status.endsWith(" ") || untracked.has(name));
     return { name: decode(name), isStaged, isStale };
   });
+}
+
+/** How git reads the patterns of the settings. */
+function toPathspecs(patterns: string[], magic: string): string[] {
+  return patterns.map((pattern) => `:(${magic})${pattern}`);
 }
 
 function splitNames(output: string): string[] {
@@ -111,6 +118,16 @@ function isLeftOut(name: string, path: Buffer, stats: Stats, isUntracked: boolea
   if (!stats.isFile() && !stats.isSymbolicLink()) return true;
   if (!isUntracked || !/^\.(claude\/)?[^/]+$/.test(name)) return false;
   return stats.isFile() ? stats.size === 0 : readlinkSync(path) === NOWHERE;
+}
+
+/** Whether a version is that of a link. */
+export function isLink(version: string): boolean {
+  return version.startsWith("link ");
+}
+
+/** Whether it's that of a submodule. */
+export function isRepo(version: string): boolean {
+  return version.startsWith("repo ");
 }
 
 /** Null for a folder that isn't a repo: a tracked file made way for it. */

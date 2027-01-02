@@ -25,8 +25,10 @@ export const replyAtLimit = failAtLimit(
  * stdin), `isJudge`, `say(event)` and `finish(reply, costUsd)`. Every call is recorded first. A
  * run of a case starts with the set-up Claude Code reports, which `setup` can change: a null there
  * leaves the field out. In a conversation `input` is the first message, and `nextMessage()` waits
- * for another one or returns null. After it, `messageUuid` is that message's own. `waiting` is JavaScript for the judge that is asked whether a
- * reply waits for the user; those calls are recorded apart.
+ * for another one or returns null. After it, `messageUuid` is that message's own. With a clock from
+ * `controlClock`, `work(seconds)` takes that long, and after `hang(seconds)` nothing more happens.
+ * `waiting` is JavaScript for the judge that is asked whether a reply waits for the user; those
+ * calls are recorded apart.
  */
 export function fakeClaude(
   context: TestContext,
@@ -63,13 +65,25 @@ const call = { args, input, cwd: process.cwd(), environment: process.env };
 const log = isWaitingQuestion ? ${JSON.stringify(waitingLog)} : ${JSON.stringify(log)};
 fs.appendFileSync(log, JSON.stringify(call) + "\\n");
 const say = (event) => console.log(JSON.stringify(event));
+// Lab takes no notice of this event.
+const tellClock = (time) => say({ type: "command_lifecycle", state: "lab-clock", ...time });
+const work = (seconds) => {
+  const done = ${JSON.stringify(directory)} + "/worked-" + Math.random();
+  tellClock({ seconds, done });
+  while (!fs.existsSync(done)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+};
+const hang = (seconds) => {
+  tellClock({ seconds });
+  setInterval(() => {}, 1000);
+};
 const finish = (result, total_cost_usd = 0) =>
   say({ type: "result", subtype: "success", is_error: false, result, total_cost_usd,
     modelUsage: { [model]: {} }, permission_denials: [] });
 if (args.includes("--mcp-config")) {
   const own = args.filter((_, index) => args[index - 1] === "--plugin-dir");
   const plugins = [{ path: "builtin" }, ...own.map((path) => ({ name: "own", path }))];
-  const mcp_servers = [{ name: "lab", status: "connected" }];
+  const config = JSON.parse(fs.readFileSync(args[args.indexOf("--mcp-config") + 1], "utf8"));
+  const mcp_servers = Object.keys(config.mcpServers).map((name) => ({ name, status: "connected" }));
   const tools = args[args.indexOf("--tools") + 1].replace("Agent", "Task").split(",");
   say({ type: "system", subtype: "init", tools, plugins, mcp_servers, sandbox_enabled: true,
     claude_code_version: "${version}",

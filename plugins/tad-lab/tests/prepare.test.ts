@@ -10,6 +10,7 @@ import { type Arm, runCase } from "../src/run-case.ts";
 import { prepareRepo } from "../src/run-setup.ts";
 import { scoreRun } from "../src/score.ts";
 import { fakeClaude } from "./fake-claude.ts";
+import { controlClock, hearReady } from "./lab-clock.ts";
 import { runTadLab } from "./run-tad-lab.ts";
 import { type CaseFiles, createCases } from "./temporary-cases.ts";
 import {
@@ -210,12 +211,12 @@ for (const { title, prepareScript } of [
 for (const { place, prepareScript, message } of [
   {
     place: "for a run",
-    prepareScript: "sleep 30\n",
+    prepareScript: "echo ready >&2; sleep 30\n",
     message: /^case-a: can't create ts-shop: it took longer than the 3 seconds allowed$/,
   },
   {
     place: "for its checks",
-    prepareScript: '[ -n "$NOTE" ] || sleep 30\n',
+    prepareScript: '[ -n "$NOTE" ] || { echo ready >&2; sleep 30; }\n',
     message:
       /^case-a: the checks can't build the starting repo: it took longer than the 3 seconds allowed$/,
   },
@@ -223,6 +224,7 @@ for (const { place, prepareScript, message } of [
   test(`refuses a prepare.sh that takes longer than allowed ${place}`, async (context) => {
     setVariables(context, { NOTE: "only outside" });
     const cases = [createCase(context, { prepareScript })];
+    controlClock(context, hearReady(3));
     await assert.rejects(assertReady(cases, { buildTimeoutMs: 3000 }), { message });
   });
 }

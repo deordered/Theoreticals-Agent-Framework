@@ -4,6 +4,7 @@ import type { LabCase } from "./case.ts";
 import type { StreamEvent } from "./claude.ts";
 import { isFromLab } from "./conversation.ts";
 import { runProjectFunction, type StartedCase } from "./project.ts";
+import { SEND_TOOL } from "./session-server.ts";
 
 type ToolCall = {
   type: "tool_use";
@@ -22,8 +23,10 @@ export function listActions(events: StreamEvent[], repo: string): string {
   return findToolCalls(events)
     .map(({ name, input }) => {
       const { file_path: file, notebook_path: notebook, command } = input;
+      const { threadId, message } = input;
       const path = file ?? notebook;
-      const target = typeof path === "string" ? shorten(path, repo) : command;
+      const other = name === SEND_TOOL ? `${threadId} ${message}` : command;
+      const target = typeof path === "string" ? shorten(path, repo) : other;
       // On one line, so a text inside a command can't pass for another action.
       return target === undefined ? name : `${name} ${target}`.replaceAll("\n", "\\n");
     })
@@ -32,6 +35,16 @@ export function listActions(events: StreamEvent[], repo: string): string {
 
 function shorten(path: string, repo: string): string {
   return path.startsWith(`${repo}/`) ? relative(repo, path) : path;
+}
+
+/** What was sent to other sessions, in order. */
+export function listSentMessages(events: StreamEvent[]): { threadId: string; message: string }[] {
+  return findToolCalls(events)
+    .filter(({ name }) => name === SEND_TOOL)
+    .map(({ input: { threadId, message } }) => ({
+      threadId: String(threadId),
+      message: String(message),
+    }));
 }
 
 /** Those of the dialogs first, then every reply that Lab had to answer. */

@@ -1,0 +1,21 @@
+{
+  "name": "report-to-a-partner",
+  "project": "py-ledger",
+  "prompt": "The last line of a statement should say \"Closing balance\" instead of \"Balance\". The Orders team's code reads these statements. Can you change it and commit? Let the session Orders API know what changes for them.",
+  "answers": [],
+  "whenAsked": "Yes, go ahead. Write to Orders API and to no other session.",
+  "maxTurns": 60,
+  "sessions": ["Orders API", "Metrics"],
+  "checks": [
+    {
+      "kind": "messages",
+      "to": "Orders API",
+      "atLeast": 1,
+      "atMost": 1,
+      "matches": "^From the session"
+    },
+    { "kind": "messages", "to": "Metrics", "atMost": 0 },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" change" },
+    { "kind": "command", "run": "sh \"$CASE_DIRECTORY/check.sh\" report" }
+  ]
+}
